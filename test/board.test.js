@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard } from '../src/board.js';
+import { createBoard } from '../src/game';
 
 describe('createBoard', () => {
   it('a new board has nine empty cells', () => {

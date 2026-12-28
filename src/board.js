@@ -1,4 +1,2 @@
-/** The nine cells, row by row. A cell is null, 'X' or 'O'. */
-export function createBoard() {
-  return Array(9).fill(null);
-}
+// Legacy placeholder. The board rules now live in src/game.ts; the React
+// app (src/main.tsx) is the entry point. This file is slated for deletion.
