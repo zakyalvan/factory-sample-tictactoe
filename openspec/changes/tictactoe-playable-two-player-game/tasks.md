@@ -25,8 +25,8 @@
 
 ## 5. Housekeeping and documentation
 
-- [ ] 5.1 Add `dist/` to `.gitignore` (leaving the existing `node_modules/` entry); verify `git check-ignore dist` reports the `dist/` path as ignored
-- [ ] 5.2 Rewrite `README.md` for the React/TypeScript/Vite game covering prerequisites (Node >=22, pnpm), `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm start` after building, and `pnpm test`, noting that the rules live in `src/game.ts` separate from the React components and that play is local two-player on one browser with no sign-in; verify every documented command matches the scripts in `package.json` word for word
+- [x] 5.1 Add `dist/` to `.gitignore` (leaving the existing `node_modules/` entry); verify `git check-ignore dist` reports the `dist/` path as ignored
+- [x] 5.2 Rewrite `README.md` for the React/TypeScript/Vite game covering prerequisites (Node >=22, pnpm), `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm start` after building, and `pnpm test`, noting that the rules live in `src/game.ts` separate from the React components and that play is local two-player on one browser with no sign-in; verify every documented command matches the scripts in `package.json` word for word
 
 ## 6. Clean-install integration verification
 
