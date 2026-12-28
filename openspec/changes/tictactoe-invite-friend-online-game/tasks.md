@@ -22,5 +22,5 @@
 
 ## 4. Integration Verification
 
-- [ ] 4.1 Run a full two-player check against `pnpm start` in two browser contexts from a reachable (non-localhost) origin: host creates, guest joins by link, moves sync both ways to a win, rematch by both agreements restarts, and unknown/full joins show their messages; verify each outcome is observable on both screens with no refresh and no sign-in
-- [ ] 4.2 Verify restart behaviour and the full suite: restart the `pnpm start` server and confirm a pre-restart code shows `not found`, then run `pnpm test` and confirm all board, server, and room tests pass
+- [x] 4.1 Run a full two-player check against `pnpm start` in two browser contexts from a reachable (non-localhost) origin: host creates, guest joins by link, moves sync both ways to a win, rematch by both agreements restarts, and unknown/full joins show their messages; verify each outcome is observable on both screens with no refresh and no sign-in
+- [x] 4.2 Verify restart behaviour and the full suite: restart the `pnpm start` server and confirm a pre-restart code shows `not found`, then run `pnpm test` and confirm all board, server, and room tests pass
