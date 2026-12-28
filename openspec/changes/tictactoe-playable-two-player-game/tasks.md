@@ -2,8 +2,8 @@
 
 ## 1. Toolchain and Vite/TypeScript setup
 
-- [ ] 1.1 Install `react` and `react-dom` and the dev dependencies `vite`, `@vitejs/plugin-react`, `typescript`, `@types/react`, `@types/react-dom`, and `vitest` through pnpm, retaining Node `>=22` and adding no `packageManager` field; verify `pnpm install --frozen-lockfile` succeeds from a clean `node_modules/` and regenerating `pnpm-lock.yaml` was done only by pnpm, never by hand
-- [ ] 1.2 Add `vite.config.ts` using the React plugin and a strict `tsconfig.json` with bundler module resolution covering `src/` and `vite.config.ts` (leaving `server.js` and its test as plain JavaScript outside the TypeScript project), and set the scripts `dev` to `vite`, `build` to `tsc --noEmit && vite build`, `start` to `node server.js`, and `test` to `vitest run` in `package.json`; verify `pnpm run` lists exactly those scripts and `pnpm exec tsc --version` and `pnpm exec vite --version` run
+- [x] 1.1 Install `react` and `react-dom` and the dev dependencies `vite`, `@vitejs/plugin-react`, `typescript`, `@types/react`, `@types/react-dom`, and `vitest` through pnpm, retaining Node `>=22` and adding no `packageManager` field; verify `pnpm install --frozen-lockfile` succeeds from a clean `node_modules/` and regenerating `pnpm-lock.yaml` was done only by pnpm, never by hand
+- [x] 1.2 Add `vite.config.ts` using the React plugin and a strict `tsconfig.json` with bundler module resolution covering `src/` and `vite.config.ts` (leaving `server.js` and its test as plain JavaScript outside the TypeScript project), and set the scripts `dev` to `vite`, `build` to `tsc --noEmit && vite build`, `start` to `node server.js`, and `test` to `vitest run` in `package.json`; verify `pnpm run` lists exactly those scripts and `pnpm exec tsc --version` and `pnpm exec vite --version` run
 
 ## 2. Pure game rules in `src/game.ts`
 
