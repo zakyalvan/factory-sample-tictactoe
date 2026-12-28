@@ -127,6 +127,19 @@ export function joinRoom(code, name) {
   return { ok: true, code: room.code, mark: 'O', token: room.guestToken, state: snapshot(room) };
 }
 
+/**
+ * Validate a per-seat token for a room without changing it (for the SSE
+ * stream). -> { ok: true, mark, state }
+ * | { ok: false, error: 'not-found' | 'forbidden' }
+ */
+export function seatForToken(code, token) {
+  const room = rooms.get(normalizeCode(code));
+  if (room === undefined) return failure('not-found');
+  const mark = markForToken(room, token);
+  if (mark === null) return failure('forbidden');
+  return { ok: true, mark, state: snapshot(room) };
+}
+
 /** Current snapshot of a room. -> { ok: true, state } | { ok: false, error: 'not-found' } */
 export function getRoomState(code) {
   const room = rooms.get(normalizeCode(code));
