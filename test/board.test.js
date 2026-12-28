@@ -1,14 +1,15 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { createBoard } from '../src/board.js';
+import { describe, expect, it } from 'vitest';
+import { createBoard } from '../src/game';
 
-test('a new board has nine empty cells', () => {
-  assert.deepEqual(createBoard(), [null, null, null, null, null, null, null, null, null]);
-});
+describe('createBoard', () => {
+  it('a new board has nine empty cells', () => {
+    expect(createBoard()).toEqual([null, null, null, null, null, null, null, null, null]);
+  });
 
-test('each new board is its own copy', () => {
-  const first = createBoard();
-  first[0] = 'X';
+  it('each new board is its own copy', () => {
+    const first = createBoard();
+    first[0] = 'X';
 
-  assert.equal(createBoard()[0], null);
+    expect(createBoard()[0]).toBeNull();
+  });
 });

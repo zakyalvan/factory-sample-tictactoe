@@ -1,36 +1,59 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Only the page and plain file names below src/ are served.
-const SOURCE_FILE = /^\/src\/[a-z0-9-]+\.(js|css)$/;
 const TYPES = {
   html: 'text/html; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
+  svg: 'image/svg+xml',
+  json: 'application/json',
 };
 
-function fileFor(url) {
-  const path = url.split('?')[0];
-  if (path === '/') return 'index.html';
-  return SOURCE_FILE.test(path) ? path.slice(1) : null;
+const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), 'dist');
+
+function contentTypeFor(file) {
+  const extension = extname(file).slice(1).toLowerCase();
+  return TYPES[extension] ?? 'application/octet-stream';
 }
 
-async function answer(request, response) {
-  const file = fileFor(request.url);
+function fileFor(url, rootDir) {
+  const rawPath = url.split('?')[0];
+  if (rawPath === '/') return join(rootDir, 'index.html');
+
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0')) return null;
+
+  const resolved = resolve(rootDir, `.${decoded}`);
+  if (resolved !== rootDir && !resolved.startsWith(rootDir + sep)) return null;
+  if (resolved === rootDir) return null;
+  return resolved;
+}
+
+async function answer(request, response, rootDir) {
+  const file = fileFor(request.url, rootDir);
   if (file === null) return response.writeHead(404).end('Not found');
   try {
-    const content = await readFile(new URL(file, import.meta.url));
-    response.writeHead(200, { 'content-type': TYPES[file.split('.').pop()] }).end(content);
+    const content = await readFile(file);
+    response.writeHead(200, { 'content-type': contentTypeFor(file) }).end(content);
   } catch (error) {
-    if (error.code === 'ENOENT') return response.writeHead(404).end('Not found');
+    if (['ENOENT', 'EISDIR', 'ENOTDIR'].includes(error.code)) {
+      return response.writeHead(404).end('Not found');
+    }
     console.error(`Could not serve ${file}:`, error);
     response.writeHead(500).end('Something went wrong');
   }
 }
 
-export function createApp() {
-  return createServer(answer);
+export function createApp(rootDir = DEFAULT_ROOT) {
+  const root = resolve(rootDir);
+  return createServer((request, response) => answer(request, response, root));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
