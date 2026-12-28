@@ -17,7 +17,7 @@ describe('server', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toMatch(/text\/html/);
-    expect(await response.text()).toMatch(/<h1>Tic-tac-toe<\/h1>/);
+    expect(await response.text()).toMatch(/<div id="root"><\/div>/);
   });
 
   it('serves the code of the page', async () => {
