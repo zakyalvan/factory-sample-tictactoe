@@ -9,6 +9,17 @@
   </head>
   <body>
     <h1>Tic-tac-toe</h1>
-    <main id="board"></main>
+    <main>
+      <section id="lobby" aria-label="Create or join a game"></section>
+      <section id="invite" aria-label="Invite"></section>
+      <section id="game" hidden>
+        <div id="players"></div>
+        <div id="status"></div>
+        <div id="board"></div>
+        <div id="result"></div>
+        <div id="rematch"></div>
+      </section>
+      <div id="message"></div>
+    </main>
   </body>
 </html>
