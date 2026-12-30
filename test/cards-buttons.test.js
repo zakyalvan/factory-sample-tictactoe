@@ -159,7 +159,7 @@ test('3.2 .primary is one strong filled style; .copy and .rematch-btn are distin
 
   // The existing assignments in main.js are untouched (shared primary, copy, rematch).
   const js = await read('../src/main.js');
-  assert.equal((js.match(/'primary'/g) ?? []).length, 3, 'Create, Join and Play the bot all use primary');
+  assert.equal((js.match(/'primary'/g) ?? []).length, 4, 'Create, Join, Play the bot and Play together (same-device) all use primary');
   assert.match(js, /copyButton/);
   assert.match(js, /'copy'/);
   assert.match(js, /'rematch-btn'/);

@@ -423,6 +423,11 @@ if (typeof document !== 'undefined') {
       againBtn.addEventListener('click', () => handleSameDevicePlayAgain());
       rematchBox.append(againBtn);
     }
+    // Reachable path back to the lobby: leaving zeroes the series tallies.
+    const leaveBtn = el('button', 'Back to lobby', 'copy');
+    leaveBtn.type = 'button';
+    leaveBtn.addEventListener('click', () => leaveSameDevice());
+    rematchBox.append(leaveBtn);
   }
 
   function startStream(code, token) {
@@ -474,6 +479,15 @@ if (typeof document !== 'undefined') {
     const { json } = await postJson(`/api/games/${encodeURIComponent(code)}/join`, { name });
     if (json && json.ok) enterGame(json);
     else showMessage(errorMessageFor(json && json.error));
+  }
+
+  // Same-device start is purely local: validated effective names only,
+  // no server call and no seat token.
+  function handleSameDevice(firstInput, secondInput) {
+    const firstName = validateDisplayName(firstInput.value);
+    const secondName = validateDisplayName(secondInput.value);
+    if (!firstName || !secondName) { showMessage(errorMessageFor('invalid-name')); return; }
+    startSameDevice(firstName, secondName);
   }
 
   // Build lobby with createElement/textContent only
@@ -532,7 +546,26 @@ if (typeof document !== 'undefined') {
   botForm.append(difficultyFieldset, markFieldset, botBtn);
   botForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleBot(botName, botForm); });
 
-  lobby.append(createForm, joinForm, botForm);
+  const sameDeviceForm = el('form', null, 'panel');
+  sameDeviceForm.append(el('h2', 'Play on this device'));
+  const firstNameInput = el('input', null, 'name-input');
+  firstNameInput.id = 'same-device-first-name-input';
+  firstNameInput.type = 'text'; firstNameInput.placeholder = 'First person (X)';
+  firstNameInput.autocomplete = 'nickname';
+  const firstNameLabel = el('label', 'First person (X)');
+  firstNameLabel.htmlFor = firstNameInput.id;
+  const secondNameInput = el('input', null, 'name-input');
+  secondNameInput.id = 'same-device-second-name-input';
+  secondNameInput.type = 'text'; secondNameInput.placeholder = 'Second person (O)';
+  secondNameInput.autocomplete = 'nickname';
+  const secondNameLabel = el('label', 'Second person (O)');
+  secondNameLabel.htmlFor = secondNameInput.id;
+  const sameDeviceBtn = el('button', 'Play together', 'primary');
+  sameDeviceBtn.type = 'submit';
+  sameDeviceForm.append(firstNameLabel, firstNameInput, secondNameLabel, secondNameInput, sameDeviceBtn);
+  sameDeviceForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleSameDevice(firstNameInput, secondNameInput); });
+
+  lobby.append(createForm, joinForm, botForm, sameDeviceForm);
 
   // Prefill from ?join=CODE
   const prefilled = readJoinCode(window.location.search);

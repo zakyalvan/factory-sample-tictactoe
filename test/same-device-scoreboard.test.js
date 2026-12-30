@@ -128,6 +128,52 @@ test('1.4/1.5 unchanged pair keeps tallies, changed pair resets, mode-exit zeroe
   assert.equal(exited.countedResult, null);
 });
 
+test('review-1 lobby same-device entry validates effective names and actually calls startSameDevice', async () => {
+  const js = await read('../src/main.js');
+  // startSameDevice must have a call site, not only its definition — otherwise
+  // no user can start a same-device series from the lobby.
+  const calls = (js.match(/startSameDevice\(/g) ?? []).length;
+  assert.ok(calls >= 2, `startSameDevice should be called from the lobby, found ${calls} occurrence(s)`);
+  const handlerAt = js.indexOf('function handleSameDevice(');
+  assert.ok(handlerAt !== -1, 'handleSameDevice exists');
+  const handler = js.slice(handlerAt, js.indexOf('// Build lobby', handlerAt));
+  assert.match(handler, /validateDisplayName\(firstInput\.value\)/, 'first name is validated to its effective name');
+  assert.match(handler, /validateDisplayName\(secondInput\.value\)/, 'second name is validated to its effective name');
+  assert.match(handler, /if \(!firstName \|\| !secondName\)/, 'blank effective names are rejected');
+  assert.match(handler, /showMessage\(errorMessageFor\('invalid-name'\)\)/, 'rejection shows the invalid-name message');
+  assert.match(handler, /startSameDevice\(firstName, secondName\)/, 'validated effective names start the series');
+  assert.doesNotMatch(handler, /fetch|postJson|session|startStream|token/, 'same-device start needs no server call or seat token');
+  // The lobby actually builds the entry: a labelled form with two name inputs
+  // (first person X, second person O) submitted through the handler, appended
+  // alongside the existing create/join/bot forms.
+  const lobbyAt = js.indexOf('// Build lobby');
+  assert.ok(lobbyAt !== -1, 'lobby building section exists');
+  const lobbySection = js.slice(lobbyAt);
+  assert.match(lobbySection, /sameDeviceForm/, 'lobby builds a same-device form');
+  assert.match(lobbySection, /handleSameDevice\(firstNameInput, secondNameInput\)/, 'form submit goes through handleSameDevice');
+  assert.match(lobbySection, /lobby\.append\(createForm, joinForm, botForm, sameDeviceForm\)/, 'same-device form is shown in the lobby');
+});
+
+test('review-2 same-device view provides a leave control that calls leaveSameDevice back to the lobby', async () => {
+  const js = await read('../src/main.js');
+  // leaveSameDevice must have a call site, not only its definition — otherwise
+  // there is no reachable path back to the lobby to reset the tallies.
+  const calls = (js.match(/leaveSameDevice\(\)/g) ?? []).length;
+  assert.ok(calls >= 2, `leaveSameDevice should be called from the same-device view, found ${calls} occurrence(s)`);
+  const leaveAt = js.indexOf('function leaveSameDevice()');
+  assert.ok(leaveAt !== -1, 'leaveSameDevice exists');
+  const leaveSection = js.slice(leaveAt, js.indexOf('function handleSameDeviceCell', leaveAt));
+  assert.match(leaveSection, /sameDeviceSeries = resetSameDeviceSeries\(sameDeviceSeries\)/, 'leaving zeroes the tallies');
+  assert.match(leaveSection, /sameDeviceGame = null/, 'leaving clears the current game');
+  assert.match(leaveSection, /gameBox\.hidden = true/, 'leaving hides the game view');
+  assert.match(leaveSection, /lobby\.hidden = false/, 'leaving returns to the lobby');
+  // renderSameDevice offers the control (a native button created as text).
+  const section = js.slice(js.indexOf('function renderSameDevice()'), js.indexOf('function startStream'));
+  assert.ok(section.length > 0, 'renderSameDevice section exists');
+  assert.match(section, /el\('button', 'Back to lobby'/, 'same-device view renders a Back to lobby button');
+  assert.match(section, /addEventListener\('click', \(\) => leaveSameDevice\(\)\)/, 'the button calls leaveSameDevice');
+});
+
 test('1.1/1.5 static: page-memory series next to session, counting only in local handler, no persistence', async () => {
   const js = await read('../src/main.js');
   assert.match(js, /let sameDeviceSeries = createSameDeviceSeries\(null, null\);/);
