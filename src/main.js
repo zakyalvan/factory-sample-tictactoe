@@ -30,6 +30,7 @@ export function errorMessageFor(kind) {
     case 'out-of-turn': return "It is not your turn yet.";
     case 'not-playing': return 'The game is not in play right now.';
     case 'forbidden': return 'You are not a player in this game.';
+    case 'invalid-bot': return 'Choose easy or hard and X or O, then try again.';
     default: return 'Something went wrong. Please try again.';
   }
 }
@@ -129,16 +130,25 @@ if (typeof document !== 'undefined') {
 
   function render(state) {
     if (!state) return;
+    const isBot = Boolean(state.bot && state.bot.difficulty);
+    const botMark = session && session.mark === 'X' ? 'O' : session && session.mark === 'O' ? 'X' : null;
     // Players with marks
     playersBox.replaceChildren();
     const fmt = (p, fallback) => p ? `${p.name} (${p.mark})` : fallback;
     playersBox.append(
-      el('span', fmt(state.host, 'Host (X)'), 'player'),
-      el('span', state.guest ? fmt(state.guest, 'Guest (O)') : 'Waiting for guest (O)', 'player'),
+      el('span', isBot && botMark && state.host && state.host.mark === botMark
+        ? `Bot (${state.bot.difficulty}) (${botMark})`
+        : fmt(state.host, 'Host (X)'), 'player'),
+      el('span', isBot && botMark && state.guest && state.guest.mark === botMark
+        ? `Bot (${state.bot.difficulty}) (${botMark})`
+        : state.guest ? fmt(state.guest, 'Guest (O)') : 'Waiting for guest (O)', 'player'),
     );
     // Status / turn / waiting
     statusBox.replaceChildren();
-    if (state.status === 'waiting') {
+    if (isBot) {
+      inviteBox.replaceChildren();
+      if (state.status === 'playing') statusBox.append(el('p', turnLabel(state)));
+    } else if (state.status === 'waiting') {
       statusBox.append(el('p', 'Waiting for another player…'));
       showWaiting(state);
     } else {
@@ -167,22 +177,35 @@ if (typeof document !== 'undefined') {
     rematchBox.replaceChildren();
     if (state.status === 'finished') {
       resultBox.append(el('p', resultLabel(state), 'result-text'));
-      const rem = state.rematch || { X: false, O: false };
-      const hostName = playerNameFor(state, 'X');
-      const guestName = playerNameFor(state, 'O');
-      rematchBox.append(el('p',
-        `Rematch: ${hostName} (X) ${rem.X ? 'agreed' : 'not yet agreed'} · ${guestName} (O) ${rem.O ? 'agreed' : 'not yet agreed'}`));
-      const btn = el('button', 'Agree to rematch', 'rematch-btn');
-      btn.type = 'button';
-      btn.disabled = Boolean(myMark && rem[myMark]);
-      btn.addEventListener('click', async () => {
-        if (!session) return;
-        const { json } = await postJson(`/api/games/${encodeURIComponent(session.code)}/rematch`,
-          { token: session.token });
-        if (json && json.ok && json.state) render(json.state);
-        else if (json && json.error) showMessage(errorMessageFor(json.error));
-      });
-      rematchBox.append(btn);
+      if (isBot) {
+        const botBtn = el('button', 'Play again', 'rematch-btn');
+        botBtn.type = 'button';
+        botBtn.addEventListener('click', async () => {
+          if (!session) return;
+          const { json } = await postJson(`/api/games/${encodeURIComponent(session.code)}/rematch`,
+            { token: session.token });
+          if (json && json.ok && json.state) render(json.state);
+          else if (json && json.error) showMessage(errorMessageFor(json.error));
+        });
+        rematchBox.append(botBtn);
+      } else {
+        const rem = state.rematch || { X: false, O: false };
+        const hostName = playerNameFor(state, 'X');
+        const guestName = playerNameFor(state, 'O');
+        rematchBox.append(el('p',
+          `Rematch: ${hostName} (X) ${rem.X ? 'agreed' : 'not yet agreed'} · ${guestName} (O) ${rem.O ? 'agreed' : 'not yet agreed'}`));
+        const btn = el('button', 'Agree to rematch', 'rematch-btn');
+        btn.type = 'button';
+        btn.disabled = Boolean(myMark && rem[myMark]);
+        btn.addEventListener('click', async () => {
+          if (!session) return;
+          const { json } = await postJson(`/api/games/${encodeURIComponent(session.code)}/rematch`,
+            { token: session.token });
+          if (json && json.ok && json.state) render(json.state);
+          else if (json && json.error) showMessage(errorMessageFor(json.error));
+        });
+        rematchBox.append(btn);
+      }
     }
   }
 
@@ -210,6 +233,16 @@ if (typeof document !== 'undefined') {
     const name = validateDisplayName(nameInput.value);
     if (!name) { showMessage(errorMessageFor('invalid-name')); return; }
     const { json } = await postJson('/api/games', { name });
+    if (json && json.ok) enterGame(json);
+    else showMessage(errorMessageFor(json && json.error));
+  }
+
+  async function handleBot(nameInput, form) {
+    const name = validateDisplayName(nameInput.value);
+    if (!name) { showMessage(errorMessageFor('invalid-name')); return; }
+    const difficulty = (form.querySelector('input[name="bot-difficulty"]:checked') || {}).value || 'easy';
+    const mark = (form.querySelector('input[name="bot-mark"]:checked') || {}).value || 'X';
+    const { json } = await postJson('/api/games', { name, opponent: 'bot', difficulty, mark });
     if (json && json.ok) enterGame(json);
     else showMessage(errorMessageFor(json && json.error));
   }
@@ -251,7 +284,36 @@ if (typeof document !== 'undefined') {
   joinForm.append(joinCode, joinName, joinBtn);
   joinForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleJoin(joinCode, joinName); });
 
-  lobby.append(createForm, joinForm);
+  const botForm = el('form', null, 'panel');
+  botForm.append(el('h2', 'Play the bot'));
+  const botName = el('input', null, 'name-input');
+  botName.id = 'bot-name-input';
+  botName.type = 'text'; botName.placeholder = 'Your display name';
+  botName.autocomplete = 'nickname';
+  const botNameLabel = el('label', 'Your display name');
+  botNameLabel.htmlFor = botName.id;
+  botForm.append(botNameLabel, botName);
+  function radioOption(name, value, label, checked) {
+    const input = el('input');
+    input.type = 'radio'; input.name = name; input.value = value; input.checked = checked;
+    const option = el('label');
+    option.append(input, document.createTextNode(label));
+    return option;
+  }
+  const difficultyFieldset = el('fieldset', null, 'choices');
+  difficultyFieldset.append(el('legend', 'Difficulty'),
+    radioOption('bot-difficulty', 'easy', 'Easy', true),
+    radioOption('bot-difficulty', 'hard', 'Hard', false));
+  const markFieldset = el('fieldset', null, 'choices');
+  markFieldset.append(el('legend', 'Your mark'),
+    radioOption('bot-mark', 'X', 'X', true),
+    radioOption('bot-mark', 'O', 'O', false));
+  const botBtn = el('button', 'Play the bot', 'primary');
+  botBtn.type = 'submit';
+  botForm.append(difficultyFieldset, markFieldset, botBtn);
+  botForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleBot(botName, botForm); });
+
+  lobby.append(createForm, joinForm, botForm);
 
   // Prefill from ?join=CODE
   const prefilled = readJoinCode(window.location.search);
