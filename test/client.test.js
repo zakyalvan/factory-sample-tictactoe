@@ -87,6 +87,9 @@ test('3.1-3.4 static client uses SSE, moves/rematch posts, no innerHTML', async 
   assert.match(js, /\/moves/); assert.match(js, /\/rematch/);
   assert.match(js, /clipboard/); // copy affordance
   assert.match(css, /\.cell/);
+  assert.match(css, /\.choices\s*\{/);
+  assert.match(css, /\.choices\s+legend\s*\{/);
+  assert.match(css, /\.choices\s+label\s*\{/);
 });
 
 test('1.2/1.3 static Play-the-bot panel and post shape', async () => {
