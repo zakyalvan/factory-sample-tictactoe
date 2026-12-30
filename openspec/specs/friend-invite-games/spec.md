@@ -6,7 +6,7 @@ Lets a host invite a friend by link or short code to play a full online tic-tac-
 ## Requirements
 
 ### Requirement: Host creates a game with a display name
-The system SHALL let a person create a game by entering a non-empty display name, without sign-in or an account. The host SHALL be X and SHALL move first.
+The system SHALL let a person create a friend game by entering a non-empty display name, without sign-in or an account. In a friend game the host SHALL be X and SHALL move first; this host-X-first rule does not apply to a bot room where the person chooses O.
 
 #### Scenario: Host creates a game
 - **WHEN** a person enters a display name and asks to create a game
@@ -36,7 +36,7 @@ After creating a game, the system SHALL show the host a shareable link for that 
 - **THEN** each game's link and short code identifies its own game, not the other game
 
 ### Requirement: Guest joins by link or short code
-The system SHALL let a second person join a game that has only a host by opening its invite link or entering its short code and entering a display name. The guest SHALL be O and no account SHALL be required.
+The system SHALL let a second person join a friend game that has only a host by opening its invite link or entering its short code and entering a display name. In a friend game the guest SHALL be O and no account SHALL be required.
 
 #### Scenario: Guest joins by invite link
 - **WHEN** a person opens a game's invite link and enters a display name
@@ -117,7 +117,7 @@ The system SHALL apply the existing win and draw rules of the playable two-playe
 - **THEN** the game ends and both screens show the game as a draw
 
 ### Requirement: Rematch starts only when both players agree
-After a finished game, the system SHALL start a rematch on a fresh board with the same host X and guest O only once both players have agreed to the rematch. The host X SHALL move first in the rematch.
+After a finished friend game, the system SHALL start a rematch on a fresh board with the same host X and guest O only once both players have agreed to the rematch. The host X SHALL move first in the rematch. This both-agree rule does not apply to a bot room, where the person's single rematch call restarts the game.
 
 #### Scenario: Both players agree to a rematch
 - **WHEN** both players agree to a rematch after a finished game
@@ -247,7 +247,7 @@ Board cells SHALL be solid tiles with rounded corners and large bold marks, keep
 - **THEN** that cell's X or O mark remains large and legible on its solid tile
 
 ### Requirement: Presentation-only change leaves gameplay unchanged
-This presentation change SHALL NOT change game rules, turn or result logic, server behaviour or the API (`/api/games`, `/join`, `/moves`, `/rematch`, `/events`), and SHALL add no bot play, accounts, persistence, scores, timers or new dependencies.
+This presentation change SHALL NOT change game rules, turn or result logic, server behaviour or the API (`/api/games`, `/join`, `/moves`, `/rematch`, `/events`), and SHALL add no accounts, persistence, scores, timers or new dependencies; bot play, added separately as a server seat, SHALL add no bot screens in that change.
 
 #### Scenario: Friend create, join, play and rematch flow is unchanged
 - **WHEN** a host creates a game, a guest joins by link or code, moves are played to a result, and both players agree to a rematch
@@ -271,3 +271,21 @@ Names, marks, invite details and messages SHALL continue to be rendered as text 
 #### Scenario: Session token is kept in memory only
 - **WHEN** a person is in a game session
 - **THEN** the session token is held only in memory and is not written to persistent storage
+
+### Requirement: Friend snapshots carry no bot
+Every friend game snapshot SHALL include `bot: null`, while host and guest remain `{name, mark}` exactly as before.
+
+#### Scenario: Waiting friend snapshot
+- **WHEN** a host has created a friend game and no guest has joined yet
+- **THEN** the snapshot has `bot: null`, the host as `{name, mark}` X, and no guest
+
+#### Scenario: Playing friend snapshot
+- **WHEN** a guest has joined a friend game and moves are being played
+- **THEN** the snapshot has `bot: null`, the host and guest as `{name, mark}`, and the move, turn and result behaviour is unchanged
+
+### Requirement: Friend flow is otherwise unchanged
+Friend create, join, move validation, win and draw rules, SSE sync and both-agree rematch SHALL behave as before, apart from `bot: null` in friend snapshots and the scoping of the host-X-first and both-agree rules above to friend games.
+
+#### Scenario: Friend flow end to end
+- **WHEN** a host creates a friend game, a guest joins, moves are accepted and rejected as before, the game finishes, and both players agree to a rematch
+- **THEN** the fresh board starts with the same host X and guest O and the host to move first, as before
