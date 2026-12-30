@@ -9,8 +9,8 @@
 
 ## 2. Choice-control CSS in `src/style.css`
 
-- [ ] 2.1 In `src/style.css`, after the `.panel h2` rule and before the generic `input` rule, add only `.choices` rules reusing existing variables: `.choices { border: 0; margin: 0; padding: 0; min-width: 0; }`, `.choices legend { font-weight: 700; padding: 0; margin-bottom: 0.25rem; }` and `.choices label { display: inline-flex; align-items: center; gap: 0.25rem; margin-right: 1rem; }` so the fieldset stays in block flow with its legend above the options and the inline-level option labels sit side by side or wrap at narrow widths; add no new variables and do not change `.panel`, `.name-input`, `.primary`, `.player` or `.rematch-btn`, relying on the generic `input` rule and the shared `input:focus-visible` rule for the radios; verify in task 2.2 and by the narrow-width manual check in task 4.5.
-- [ ] 2.2 Extend the static assertions in `test/client.test.js` to assert a `.choices` rule exists in `src/style.css`, keeping all existing CSS assertions; verify with `node --test test/client.test.js`.
+- [x] 2.1 In `src/style.css`, after the `.panel h2` rule and before the generic `input` rule, add only `.choices` rules reusing existing variables: `.choices { border: 0; margin: 0; padding: 0; min-width: 0; }`, `.choices legend { font-weight: 700; padding: 0; margin-bottom: 0.25rem; }` and `.choices label { display: inline-flex; align-items: center; gap: 0.25rem; margin-right: 1rem; }` so the fieldset stays in block flow with its legend above the options and the inline-level option labels sit side by side or wrap at narrow widths; add no new variables and do not change `.panel`, `.name-input`, `.primary`, `.player` or `.rematch-btn`, relying on the generic `input` rule and the shared `input:focus-visible` rule for the radios; verify in task 2.2 and by the narrow-width manual check in task 4.5.
+- [x] 2.2 Extend the static assertions in `test/client.test.js` to assert a `.choices` rule exists in `src/style.css`, keeping all existing CSS assertions; verify with `node --test test/client.test.js`.
 
 ## 3. Bot-room presentation and `Play again` in `render` (`src/main.js`)
 
