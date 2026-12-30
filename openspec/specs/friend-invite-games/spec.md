@@ -21,10 +21,10 @@ The system SHALL let a person create a friend game by entering a non-empty displ
 - **THEN** the host is shown as waiting for another player and the guest place is open
 
 ### Requirement: Host receives a shareable invite link and short code
-After creating a game, the system SHALL show the host a shareable link for that game and a short code for it, both available to copy or share from the app. The link SHALL use the origin the host used to reach the server.
+After creating a friend game, the system SHALL show the host a shareable link for that game and a short code for it, both available to copy or share from the app. The link SHALL use the origin the host used to reach the server.
 
 #### Scenario: Invite details are shown to the host
-- **WHEN** a game has been created
+- **WHEN** a friend game has been created
 - **THEN** the host is shown the game's invite link and its short code in the app
 
 #### Scenario: Invite link uses a reachable origin
@@ -45,6 +45,10 @@ The system SHALL let a second person join a friend game that has only a host by 
 #### Scenario: Guest joins by short code
 - **WHEN** a person enters a game's short code and their display name in the app
 - **THEN** that person joins the game as guest O and no account is required
+
+#### Scenario: Invite link prefills the join code
+- **WHEN** a person opens an invite link carrying `?join=CODE`
+- **THEN** the join form's game code input is prefilled with that code, and the person can enter a display name to join as guest O
 
 #### Scenario: Joining without a display name is refused
 - **WHEN** a person tries to join a game without entering a display name
@@ -153,7 +157,7 @@ The app SHALL show a titled header area around the `<h1>Tic-tac-toe</h1>` headin
 - **THEN** the Tic-tac-toe heading appears in a titled header area with a short tagline, the lobby is shown and the game section is hidden
 
 #### Scenario: Game section appears when a game starts
-- **WHEN** a person creates a game or joins a game by link or code
+- **WHEN** a person creates a friend game, joins a friend game by link or code, or starts a bot game from the `Play the bot` panel
 - **THEN** the game section is shown with its players, status, board, result and rematch areas present
 
 ### Requirement: Cards for panels, invite and game areas
@@ -161,10 +165,10 @@ Each `.panel`, the invite area and the game area SHALL read as a card with paddi
 
 #### Scenario: Lobby panels read as cards
 - **WHEN** the lobby is shown before a game starts
-- **THEN** the create and join panels each appear as a rounded card with padding and a clear border or shadow
+- **THEN** the create, join and `Play the bot` panels each appear as a rounded card with padding and a clear border or shadow
 
 #### Scenario: Invite and game areas read as cards while waiting
-- **WHEN** a host has created a game and is waiting for a guest
+- **WHEN** a host has created a friend game and is waiting for a guest
 - **THEN** the invite area and the game area each appear as a rounded card with the invite link and code grouped in the invite area
 
 #### Scenario: Cards remain usable at desktop and narrow widths
@@ -193,24 +197,36 @@ The main button in each panel SHALL use one strong filled `primary` style, while
 - **WHEN** the lobby is shown
 - **THEN** the Create game and Join game buttons use the same strong filled primary style
 
+#### Scenario: Create, Join and bot start use the primary style
+- **WHEN** the lobby is shown
+- **THEN** the Create game, Join game and `Play the bot` start buttons use the same strong filled primary style
+
 #### Scenario: Copy uses a distinct secondary style
 - **WHEN** the host is shown the invite link and code while waiting for a guest
 - **THEN** the Copy link and Copy code buttons appear in a secondary style distinct from the primary style
 
 #### Scenario: Rematch uses its own distinct secondary style
-- **WHEN** a game has finished
+- **WHEN** a friend game has finished
 - **THEN** the Agree to rematch button appears in a secondary style distinct from both the primary and copy styles
+
+#### Scenario: Play again uses the rematch style in a bot game
+- **WHEN** a bot game has finished
+- **THEN** the single `Play again` button appears in the `rematch-btn` secondary style distinct from the primary style
 
 ### Requirement: Styled inputs, badges, invite and status elements
 Inputs (`name-input` and `code-input`), `player` badges, `invite-link`, `invite-code`, `status`, `result-text` and `error` elements SHALL be styled so each is easy to recognise and distinguish from surrounding text.
 
 #### Scenario: Name and code inputs are clear in the lobby
 - **WHEN** the lobby is shown
-- **THEN** the display-name and game-code inputs appear as clearly outlined fields ready for typing
+- **THEN** the display-name and game-code inputs, including the bot panel's display-name input, appear as clearly outlined fields ready for typing
 
 #### Scenario: Players, status, invite link and code stand out during play
 - **WHEN** a game is in play or waiting for a guest
 - **THEN** both players appear as player badges with their names and marks, the status shows whose turn it is or that play is waiting, and any invite link and code appear as distinct invite elements
+
+#### Scenario: Bot badge stands out during play
+- **WHEN** a bot game is in play
+- **THEN** the bot appears as a player badge naming Bot, its difficulty from `state.bot` and its mark, alongside the person's player badge
 
 #### Scenario: Result text is emphasised when the game finishes
 - **WHEN** a game has finished
@@ -224,7 +240,7 @@ Inputs (`name-input` and `code-input`), `player` badges, `invite-link`, `invite-
 Interactive elements SHALL show a visible focus style when reached by keyboard, including inputs and buttons in the lobby, invite, game and rematch views.
 
 #### Scenario: Keyboard focus in the lobby
-- **WHEN** a person reaches a name or code input or a Create game or Join game button by keyboard
+- **WHEN** a person reaches a name or code input, a difficulty or mark choice, or a Create game, Join game or `Play the bot` start button by keyboard
 - **THEN** the focused element shows a clearly visible focus style
 
 #### Scenario: Keyboard focus in invite, game and rematch views
@@ -247,25 +263,29 @@ Board cells SHALL be solid tiles with rounded corners and large bold marks, keep
 - **THEN** that cell's X or O mark remains large and legible on its solid tile
 
 ### Requirement: Presentation-only change leaves gameplay unchanged
-This presentation change SHALL NOT change game rules, turn or result logic, server behaviour or the API (`/api/games`, `/join`, `/moves`, `/rematch`, `/events`), and SHALL add no accounts, persistence, scores, timers or new dependencies; bot play, added separately as a server seat, SHALL add no bot screens in that change.
+This presentation change SHALL NOT change game rules, turn or result logic, server behaviour or the API (`/api/games`, `/join`, `/moves`, `/rematch`, `/events`), and SHALL add no accounts, persistence, scores, timers or new dependencies; bot play, added separately as a server seat, SHALL add no bot move logic in the browser.
 
 #### Scenario: Friend create, join, play and rematch flow is unchanged
-- **WHEN** a host creates a game, a guest joins by link or code, moves are played to a result, and both players agree to a rematch
+- **WHEN** a host creates a friend game, a guest joins by link or code, moves are played to a result, and both players agree to a rematch
 - **THEN** the game follows the same rules, turn order, result and rematch behaviour as before, with only the presentation changed
 
 #### Scenario: No bot or account options are added
 - **WHEN** the lobby is shown
 - **THEN** only the friend create and join options are offered, with no bot play, sign-in, account, score or timer shown
 
+#### Scenario: No local bot, account or score options are added
+- **WHEN** the lobby is shown
+- **THEN** the friend create and join options and the server-bot `Play the bot` option are offered, with no local bot play, inviting a friend into a bot room, sign-in, account, score or timer shown
+
 ### Requirement: Text-only rendering and in-memory session stay unchanged
-Names, marks, invite details and messages SHALL continue to be rendered as text only via `createElement`/`textContent` with no `innerHTML`, live board updates SHALL continue to arrive without a refresh, and any session token SHALL be kept in memory only.
+Names, marks, invite details, bot choices, bot badges and messages SHALL continue to be rendered as text only via `createElement`/`textContent` with no `innerHTML`, live board updates SHALL continue to arrive without a refresh, and any session token SHALL be kept in memory only.
 
 #### Scenario: Live moves update the board without a refresh
 - **WHEN** a player makes an accepted move
 - **THEN** the other player's screen shows the same board and turn without either player refreshing
 
 #### Scenario: Text is rendered as text
-- **WHEN** player names, marks, invite details or messages are shown
+- **WHEN** player names, marks, invite details, bot choices or messages are shown
 - **THEN** they appear as plain text content and are not inserted as HTML
 
 #### Scenario: Session token is kept in memory only
