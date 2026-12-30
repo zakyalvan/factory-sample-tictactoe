@@ -10,7 +10,7 @@
 
 ## 2. One-click bot rematch in `rooms.js`
 
-- [ ] 2.1 Branch `rematch(code, token)` in `rooms.js` on the room's stored difficulty after the existing `forbidden`/`not-playing` checks: a bot room resets immediately on the person's single call (same room, code, seats and difficulty; fresh board, result and agreements cleared, `turn: 'X'`, `status: 'playing'`, bot opening move applied in the same operation when the person is O), while friend rooms keep the both-agree reset; verify with new `test/rooms.test.js` tests for one-click rematch as X (empty board, X to move) and as O (one X, person's turn), for `not-playing` before finish and `forbidden` for a non-person token, and that the existing friend both-agree tests still pass, via `node --test test/rooms.test.js`.
+- [x] 2.1 Branch `rematch(code, token)` in `rooms.js` on the room's stored difficulty after the existing `forbidden`/`not-playing` checks: a bot room resets immediately on the person's single call (same room, code, seats and difficulty; fresh board, result and agreements cleared, `turn: 'X'`, `status: 'playing'`, bot opening move applied in the same operation when the person is O), while friend rooms keep the both-agree reset; verify with new `test/rooms.test.js` tests for one-click rematch as X (empty board, X to move) and as O (one X, person's turn), for `not-playing` before finish and `forbidden` for a non-person token, and that the existing friend both-agree tests still pass, via `node --test test/rooms.test.js`.
 
 ## 3. Bot creation API in `server.js`
 
