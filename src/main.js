@@ -59,6 +59,130 @@ export function isCellEnabled(state, myMark, index) {
   return board[index] === null || board[index] === undefined;
 }
 
+// --- Same-device series scoreboard (page memory only) ---
+// One series object holds the pair of effective names, the three tallies and
+// the current game's counted result. Counting happens only on the
+// playing-to-finished transition in the local move handler (placeSameDeviceMark),
+// never during render.
+
+const WINNING_LINES = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8],
+  [0, 3, 6], [1, 4, 7], [2, 5, 8],
+  [0, 4, 8], [2, 4, 6],
+];
+
+/** The winning mark on a board, or null. */
+export function winnerOf(board) {
+  for (const [a, b, c] of WINNING_LINES) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+  }
+  return null;
+}
+
+/** A fresh series for an effective-name pair: all tallies zero, nothing counted. */
+export function createSameDeviceSeries(firstName, secondName) {
+  return {
+    firstName: firstName ?? null,
+    secondName: secondName ?? null,
+    firstWins: 0,
+    secondWins: 0,
+    draws: 0,
+    countedResult: null,
+  };
+}
+
+/** The three tallies of a series, as a fresh object. */
+export function scoreboardTallies(series) {
+  if (!series) return { firstWins: 0, secondWins: 0, draws: 0 };
+  return {
+    firstWins: series.firstWins || 0,
+    secondWins: series.secondWins || 0,
+    draws: series.draws || 0,
+  };
+}
+
+/**
+ * Records a finished game's result exactly once: X -> first tally, O ->
+ * second tally, draw -> draws only. Returns the updated tallies and
+ * no-ops when the game is already counted or the result is unfinished.
+ */
+export function applyFinishedResult(series, result) {
+  if (!series) return { firstWins: 0, secondWins: 0, draws: 0 };
+  if (result !== 'X' && result !== 'O' && result !== 'draw') {
+    return scoreboardTallies(series);
+  }
+  if (series.countedResult !== null && series.countedResult !== undefined) {
+    return scoreboardTallies(series);
+  }
+  series.countedResult = result;
+  if (result === 'X') series.firstWins = (series.firstWins || 0) + 1;
+  else if (result === 'O') series.secondWins = (series.secondWins || 0) + 1;
+  else series.draws = (series.draws || 0) + 1;
+  return scoreboardTallies(series);
+}
+
+/**
+ * Series for a new effective-name pair: the same series (tallies preserved)
+ * when the pair is identical, otherwise a fresh zero series for the new pair.
+ */
+export function keepOrResetSeries(series, firstName, secondName) {
+  if (series && series.firstName === (firstName ?? null) && series.secondName === (secondName ?? null)) {
+    return series;
+  }
+  return createSameDeviceSeries(firstName, secondName);
+}
+
+/** Zero/reset series: tallies zeroed and the stored pair cleared (mode exit). */
+export function resetSameDeviceSeries(series) {
+  if (series) {
+    series.firstName = null;
+    series.secondName = null;
+    series.firstWins = 0;
+    series.secondWins = 0;
+    series.draws = 0;
+    series.countedResult = null;
+    return series;
+  }
+  return createSameDeviceSeries(null, null);
+}
+
+/**
+ * Plays one same-device move locally. On the playing-to-finished transition
+ * it applies the result through applyFinishedResult exactly once. Returns
+ * false (changing nothing) when the game is not in play or the cell is taken.
+ */
+export function placeSameDeviceMark(game, index) {
+  if (!game || game.status !== 'playing' || !Array.isArray(game.board)) return false;
+  if (game.board[index] !== null && game.board[index] !== undefined) return false;
+  const mark = game.turn === 'O' ? 'O' : 'X';
+  game.board[index] = mark;
+  const winner = winnerOf(game.board);
+  const drawn = winner === null && game.board.every((cell) => cell !== null && cell !== undefined);
+  if (winner !== null || drawn) {
+    game.status = 'finished';
+    game.result = winner !== null ? winner : 'draw';
+    applyFinishedResult(game.series, game.result);
+  } else {
+    game.turn = mark === 'X' ? 'O' : 'X';
+  }
+  return true;
+}
+
+/**
+ * Play again: clears the board and countedResult so the next finished game
+ * counts once more, with the first person as X to move. Tallies, names and
+ * the series object itself are untouched, so nothing is ever reset here.
+ */
+export function playAgain(game) {
+  if (!game) return game;
+  game.board = createBoard();
+  game.turn = 'X';
+  game.status = 'playing';
+  game.result = null;
+  if (game.series) game.series.countedResult = null;
+  return game;
+}
+
 // --- DOM wiring (only in a browser) ---
 
 function el(tag, text, className) {
@@ -91,6 +215,10 @@ if (typeof document !== 'undefined') {
   const messageBox = document.querySelector('#message');
 
   let session = null; // { code, mark, token } — token kept in memory only
+  // Same-device series scoreboard: page memory only, created at module init
+  // so a fresh page state (including after reload) starts at zero.
+  let sameDeviceSeries = createSameDeviceSeries(null, null);
+  let sameDeviceGame = null; // { board, turn, status, result, series }
   let source = null;
 
   function showMessage(text) {
@@ -209,6 +337,76 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  // Same-device play: browser-only. The local move handler is the only
+  // place that advances the series tallies, on the playing-to-finished
+  // transition; renderSameDevice only displays state and never counts.
+  function startSameDevice(firstName, secondName) {
+    sameDeviceSeries = keepOrResetSeries(sameDeviceSeries, firstName, secondName);
+    sameDeviceGame = {
+      board: createBoard(), turn: 'X', status: 'playing', result: null,
+      series: sameDeviceSeries,
+    };
+    lobby.hidden = true;
+    gameBox.hidden = false;
+    showMessage('');
+    renderSameDevice();
+  }
+
+  function leaveSameDevice() {
+    sameDeviceSeries = resetSameDeviceSeries(sameDeviceSeries);
+    sameDeviceGame = null;
+    gameBox.hidden = true;
+    lobby.hidden = false;
+  }
+
+  function handleSameDeviceCell(index) {
+    if (!sameDeviceGame) return;
+    if (placeSameDeviceMark(sameDeviceGame, index)) {
+      // placeSameDeviceMark applied the finished result exactly once.
+      applyFinishedResult(sameDeviceGame.series, sameDeviceGame.result);
+      renderSameDevice();
+    }
+  }
+
+  function handleSameDevicePlayAgain() {
+    if (!sameDeviceGame) return;
+    playAgain(sameDeviceGame);
+    renderSameDevice();
+  }
+
+  function renderSameDevice() {
+    const game = sameDeviceGame;
+    if (!game) return;
+    playersBox.replaceChildren();
+    const state = {
+      status: game.status, turn: game.turn, result: game.result, board: game.board,
+      host: { name: game.series.firstName || 'Player 1', mark: 'X' },
+      guest: { name: game.series.secondName || 'Player 2', mark: 'O' },
+    };
+    playersBox.append(
+      el('span', `${state.host.name} (X)`, 'player'),
+      el('span', `${state.guest.name} (O)`, 'player'),
+    );
+    statusBox.replaceChildren();
+    if (game.status === 'playing') statusBox.append(el('p', turnLabel(state)));
+    boardBox.replaceChildren();
+    game.board.forEach((mark, index) => {
+      const cell = el('button');
+      cell.textContent = mark ?? '';
+      cell.className = `cell${mark === 'X' ? ' cell-x' : mark === 'O' ? ' cell-o' : ''}`;
+      cell.type = 'button';
+      cell.disabled = game.status !== 'playing' || mark !== null;
+      cell.setAttribute('aria-label', `Cell ${index + 1}, ${mark ?? 'empty'}`);
+      cell.addEventListener('click', () => handleSameDeviceCell(index));
+      boardBox.append(cell);
+    });
+    resultBox.replaceChildren();
+    rematchBox.replaceChildren();
+    if (game.status === 'finished') {
+      resultBox.append(el('p', resultLabel(state), 'result-text'));
+    }
+  }
+
   function startStream(code, token) {
     if (source) { try { source.close(); } catch {} }
     const url = `/api/games/${encodeURIComponent(code)}/events?token=${encodeURIComponent(token)}`;
@@ -219,6 +417,9 @@ if (typeof document !== 'undefined') {
   }
 
   function enterGame(result) {
+    // Entering an online/bot game leaves same-device play: zero the series.
+    sameDeviceSeries = resetSameDeviceSeries(sameDeviceSeries);
+    sameDeviceGame = null;
     session = { code: result.code || result.state.code, mark: result.mark, token: result.token };
     lobby.hidden = true;
     gameBox.hidden = false;
