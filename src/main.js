@@ -30,6 +30,7 @@ export function errorMessageFor(kind) {
     case 'out-of-turn': return "It is not your turn yet.";
     case 'not-playing': return 'The game is not in play right now.';
     case 'forbidden': return 'You are not a player in this game.';
+    case 'invalid-bot': return 'Choose easy or hard and X or O, then try again.';
     default: return 'Something went wrong. Please try again.';
   }
 }
@@ -214,6 +215,16 @@ if (typeof document !== 'undefined') {
     else showMessage(errorMessageFor(json && json.error));
   }
 
+  async function handleBot(nameInput, form) {
+    const name = validateDisplayName(nameInput.value);
+    if (!name) { showMessage(errorMessageFor('invalid-name')); return; }
+    const difficulty = (form.querySelector('input[name="bot-difficulty"]:checked') || {}).value || 'easy';
+    const mark = (form.querySelector('input[name="bot-mark"]:checked') || {}).value || 'X';
+    const { json } = await postJson('/api/games', { name, opponent: 'bot', difficulty, mark });
+    if (json && json.ok) enterGame(json);
+    else showMessage(errorMessageFor(json && json.error));
+  }
+
   async function handleJoin(codeInput, nameInput) {
     const name = validateDisplayName(nameInput.value);
     if (!name) { showMessage(errorMessageFor('invalid-name')); return; }
@@ -251,7 +262,36 @@ if (typeof document !== 'undefined') {
   joinForm.append(joinCode, joinName, joinBtn);
   joinForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleJoin(joinCode, joinName); });
 
-  lobby.append(createForm, joinForm);
+  const botForm = el('form', null, 'panel');
+  botForm.append(el('h2', 'Play the bot'));
+  const botName = el('input', null, 'name-input');
+  botName.id = 'bot-name-input';
+  botName.type = 'text'; botName.placeholder = 'Your display name';
+  botName.autocomplete = 'nickname';
+  const botNameLabel = el('label', 'Your display name');
+  botNameLabel.htmlFor = botName.id;
+  botForm.append(botNameLabel, botName);
+  function radioOption(name, value, label, checked) {
+    const input = el('input');
+    input.type = 'radio'; input.name = name; input.value = value; input.checked = checked;
+    const option = el('label');
+    option.append(input, document.createTextNode(label));
+    return option;
+  }
+  const difficultyFieldset = el('fieldset', null, 'choices');
+  difficultyFieldset.append(el('legend', 'Difficulty'),
+    radioOption('bot-difficulty', 'easy', 'Easy', true),
+    radioOption('bot-difficulty', 'hard', 'Hard', false));
+  const markFieldset = el('fieldset', null, 'choices');
+  markFieldset.append(el('legend', 'Your mark'),
+    radioOption('bot-mark', 'X', 'X', true),
+    radioOption('bot-mark', 'O', 'O', false));
+  const botBtn = el('button', 'Play the bot', 'primary');
+  botBtn.type = 'submit';
+  botForm.append(difficultyFieldset, markFieldset, botBtn);
+  botForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleBot(botName, botForm); });
+
+  lobby.append(createForm, joinForm, botForm);
 
   // Prefill from ?join=CODE
   const prefilled = readJoinCode(window.location.search);
