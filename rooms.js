@@ -348,10 +348,21 @@ export function makeMove(code, token, index) {
   return { ok: true, state: snapshot(room) };
 }
 
+/** Fresh board for a rematch in the same room: seats, code and stored bot difficulty are untouched. */
+function resetRoomForRematch(room) {
+  room.board = createBoard();
+  room.result = null;
+  room.rematch = { X: false, O: false };
+  room.turn = 'X';
+  room.status = 'playing';
+}
+
 /**
- * Record a seat's agreement to a rematch, only from a finished game.
- * The same room resets (fresh board, result and agreements cleared,
- * host X to move, same players and code) only once both seats agree.
+ * Rematch, only from a finished game. Friend rooms reset the same room
+ * (fresh board, result and agreements cleared, host X to move, same
+ * players and code) only once both seats agree. A bot room resets
+ * immediately on the person's single call, with the bot opening move
+ * applied in the same operation when the person is O.
  * -> { ok: true, state } | { ok: false, error: 'forbidden' | 'not-playing' }
  */
 export function rematch(code, token) {
@@ -360,14 +371,15 @@ export function rematch(code, token) {
   if (mark === null) return failure('forbidden');
   if (room.status !== 'finished') return failure('not-playing');
 
-  room.rematch[mark] = true;
+  if (room.botDifficulty) {
+    resetRoomForRematch(room);
+    maybeBotMove(room);
+  } else {
+    room.rematch[mark] = true;
 
-  if (room.rematch.X && room.rematch.O) {
-    room.board = createBoard();
-    room.result = null;
-    room.rematch = { X: false, O: false };
-    room.turn = 'X';
-    room.status = 'playing';
+    if (room.rematch.X && room.rematch.O) {
+      resetRoomForRematch(room);
+    }
   }
 
   return { ok: true, state: snapshot(room) };
