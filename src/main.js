@@ -208,6 +208,7 @@ if (typeof document !== 'undefined') {
   const inviteBox = document.querySelector('#invite');
   const gameBox = document.querySelector('#game');
   const playersBox = document.querySelector('#players');
+  const scoreboardBox = document.querySelector('#scoreboard');
   const statusBox = document.querySelector('#status');
   const boardBox = document.querySelector('#board');
   const resultBox = document.querySelector('#result');
@@ -260,6 +261,9 @@ if (typeof document !== 'undefined') {
     if (!state) return;
     const isBot = Boolean(state.bot && state.bot.difficulty);
     const botMark = session && session.mark === 'X' ? 'O' : session && session.mark === 'O' ? 'X' : null;
+    // No same-device scoreboard for online/bot play.
+    scoreboardBox.replaceChildren();
+    scoreboardBox.hidden = true;
     // Players with marks
     playersBox.replaceChildren();
     const fmt = (p, fallback) => p ? `${p.name} (${p.mark})` : fallback;
@@ -387,6 +391,14 @@ if (typeof document !== 'undefined') {
       el('span', `${state.host.name} (X)`, 'player'),
       el('span', `${state.guest.name} (O)`, 'player'),
     );
+    // Scoreboard: first wins, second wins, draws of the current series.
+    const tallies = scoreboardTallies(game.series);
+    scoreboardBox.replaceChildren(
+      el('span', `${game.series.firstName || 'Player 1'}: ${tallies.firstWins}`, 'scoreboard-entry'),
+      el('span', `${game.series.secondName || 'Player 2'}: ${tallies.secondWins}`, 'scoreboard-entry'),
+      el('span', `Draws: ${tallies.draws}`, 'scoreboard-entry'),
+    );
+    scoreboardBox.hidden = false;
     statusBox.replaceChildren();
     if (game.status === 'playing') statusBox.append(el('p', turnLabel(state)));
     boardBox.replaceChildren();
@@ -404,6 +416,12 @@ if (typeof document !== 'undefined') {
     rematchBox.replaceChildren();
     if (game.status === 'finished') {
       resultBox.append(el('p', resultLabel(state), 'result-text'));
+      // Purely local Play again: one click starts the next round; the
+      // handler never touches the server or the online rematch flow.
+      const againBtn = el('button', 'Play again', 'play-again-btn');
+      againBtn.type = 'button';
+      againBtn.addEventListener('click', () => handleSameDevicePlayAgain());
+      rematchBox.append(againBtn);
     }
   }
 
