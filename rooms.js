@@ -8,7 +8,7 @@ import { createBoard } from './src/board.js';
 // Every operation is synchronous and returns a discriminated result:
 //   { ok: true, ... }          on success (usually with a state snapshot)
 //   { ok: false, error: kind } on failure, leaving all rooms unchanged
-// Error kinds: 'invalid-name', 'not-found', 'full', 'forbidden',
+// Error kinds: 'invalid-name', 'invalid-bot', 'not-found', 'full', 'forbidden',
 // 'not-playing', 'out-of-turn', 'invalid-move', 'occupied'.
 
 const CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -63,6 +63,7 @@ function snapshot(room) {
     status: room.status,
     result: room.result,
     rematch: { ...room.rematch },
+    bot: room.botDifficulty ? { difficulty: room.botDifficulty } : null,
   };
 }
 
@@ -102,6 +103,55 @@ export function createRoom(name) {
   rooms.set(code, room);
 
   return { ok: true, code, mark: 'X', token: room.hostToken, state: snapshot(room) };
+}
+
+/** The bot's mark in a bot room, or null for a friend room. Stored on the room at creation so a person named 'Bot' can never confuse seat detection. */
+function botMarkOf(room) {
+  return room.botMark ?? null;
+}
+
+function botTokenOf(room) {
+  return botMarkOf(room) === 'X' ? room.hostToken : room.guestToken;
+}
+
+/**
+ * Create a game against the server bot as the second seat.
+ * -> { ok: true, code, mark, token, state }
+ *  | { ok: false, error: 'invalid-name' | 'invalid-bot' }
+ * Only the person's token is returned; the bot token stays private.
+ */
+export function createBotRoom(name, difficulty, personMark) {
+  const displayName = trimmedName(name);
+  if (displayName === null) return failure('invalid-name');
+  if ((difficulty !== 'easy' && difficulty !== 'hard') || (personMark !== 'X' && personMark !== 'O')) {
+    return failure('invalid-bot');
+  }
+
+  const code = freshCode();
+  const personIsX = personMark === 'X';
+  const room = {
+    code,
+    host: personIsX ? { name: displayName, mark: 'X' } : { name: 'Bot', mark: 'X' },
+    guest: personIsX ? { name: 'Bot', mark: 'O' } : { name: displayName, mark: 'O' },
+    hostToken: freshToken(),
+    guestToken: freshToken(),
+    board: createBoard(),
+    turn: 'X',
+    status: 'playing',
+    result: null,
+    rematch: { X: false, O: false },
+    botDifficulty: difficulty,
+    botMark: personIsX ? 'O' : 'X',
+  };
+  rooms.set(code, room);
+
+  if (!personIsX) {
+    const idx = chooseBotMove(room);
+    if (idx !== null) applyMove(room, 'X', idx);
+  }
+
+  const token = personIsX ? room.hostToken : room.guestToken;
+  return { ok: true, code, mark: personMark, token, state: snapshot(room) };
 }
 
 /**
@@ -157,16 +207,22 @@ function winnerOf(board) {
 }
 
 /**
- * Submit a move for the seat owning `token`. The mark is derived from the
- * token, never trusted from the caller. Checks run in order: seat token,
- * playing state, turn, index range, empty cell. Any failure leaves the
- * board and turn unchanged.
- * -> { ok: true, state } | { ok: false, error }
+ * One shared move-application path for person and bot moves. `mark` is
+ * derived by the caller from the mover's seat token (the person's token
+ * for a person, the room-private bot token for the bot); this helper
+ * re-checks the seat's mark against the room, then runs the existing
+ * checks in order: forbidden, not-playing, out-of-turn, invalid-move,
+ * occupied. On success it places the mark and applies win/draw/turn
+ * handling via winnerOf over WINNING_LINES. Returns {ok:true} or a
+ * failure result; a failure leaves board and turn unchanged.
  */
-export function makeMove(code, token, index) {
-  const room = rooms.get(normalizeCode(code));
-  const mark = room === undefined ? null : markForToken(room, token);
-  if (mark === null) return failure('forbidden');
+function applyMove(room, mark, index) {
+  if (mark === null || room === undefined) return failure('forbidden');
+  // Seat check: the mark must own a seat in this room. For person moves
+  // makeMove already derived it from the token; for bot moves the bot
+  // seat exists by construction. A bogus mark can never pass here.
+  const seatMark = mark === 'X' ? room.host?.mark : room.guest?.mark;
+  if (seatMark !== mark) return failure('forbidden');
   if (room.status !== 'playing') return failure('not-playing');
   if (room.turn !== mark) return failure('out-of-turn');
   if (!Number.isInteger(index) || index < 0 || index > 8) return failure('invalid-move');
@@ -183,14 +239,130 @@ export function makeMove(code, token, index) {
   } else {
     room.turn = mark === 'X' ? 'O' : 'X';
   }
+  return { ok: true };
+}
 
-  return { ok: true, state: snapshot(room) };
+function emptyCells(board) {
+  const out = [];
+  for (let i = 0; i < 9; i += 1) if (board[i] === null) out.push(i);
+  return out;
+}
+
+/** Would placing `mark` at `index` complete a winning line? */
+function completesLine(board, mark, index) {
+  const copy = [...board];
+  copy[index] = mark;
+  return winnerOf(copy) === mark;
+}
+
+function chooseEasyMove(board, botMark) {
+  const empties = emptyCells(board);
+  if (empties.length === 0) return null;
+  const personMark = botMark === 'X' ? 'O' : 'X';
+  for (const i of empties) if (completesLine(board, botMark, i)) return i;
+  for (const i of empties) if (completesLine(board, personMark, i)) return i;
+  return empties[randomInt(empties.length)];
+}
+
+function minimaxScore(board, botMark, toMove) {
+  const winner = winnerOf(board);
+  if (winner === botMark) return 1;
+  if (winner !== null) return -1;
+  const empties = emptyCells(board);
+  if (empties.length === 0) return 0;
+  if (toMove === botMark) {
+    let best = -Infinity;
+    for (const i of empties) {
+      board[i] = botMark;
+      const s = minimaxScore(board, botMark, botMark === 'X' ? 'O' : 'X');
+      board[i] = null;
+      if (s > best) best = s;
+    }
+    return best;
+  }
+  let best = Infinity;
+  for (const i of empties) {
+    board[i] = toMove;
+    const s = minimaxScore(board, botMark, botMark);
+    board[i] = null;
+    if (s < best) best = s;
+  }
+  return best;
+}
+
+function chooseHardMove(board, botMark) {
+  const empties = emptyCells(board);
+  if (empties.length === 0) return null;
+  const personMark = botMark === 'X' ? 'O' : 'X';
+  const copy = [...board];
+  let bestScore = -Infinity;
+  let bestIndex = empties[0];
+  for (const i of empties) {
+    copy[i] = botMark;
+    const score = minimaxScore(copy, botMark, personMark);
+    copy[i] = null;
+    if (score > bestScore) { bestScore = score; bestIndex = i; }
+  }
+  return bestIndex;
+}
+
+/** Internal chooser selected by the room's stored difficulty. */
+function chooseBotMove(room) {
+  const botMark = botMarkOf(room);
+  if (botMark === null) return null;
+  if (room.botDifficulty === 'easy') return chooseEasyMove(room.board, botMark);
+  return chooseHardMove(room.board, botMark);
+}
+
+/** Bot turn trigger: if playing and bot to move, apply one bot move. */
+function maybeBotMove(room) {
+  if (!room.botDifficulty) return;
+  if (room.status !== 'playing') return;
+  const botMark = botMarkOf(room);
+  if (room.turn !== botMark) return;
+  const index = chooseBotMove(room);
+  if (index === null) return;
+  // Derive through the token slot as a person move would (internal).
+  const mark = markForToken(room, botTokenOf(room));
+  applyMove(room, mark, index);
 }
 
 /**
- * Record a seat's agreement to a rematch, only from a finished game.
- * The same room resets (fresh board, result and agreements cleared,
- * host X to move, same players and code) only once both seats agree.
+ * Submit a move for the seat owning `token`. The mark is derived from the
+ * token, never trusted from the caller. Checks run in order: seat token,
+ * playing state, turn, index range, empty cell. Any failure leaves the
+ * board and turn unchanged and triggers no bot move. After an accepted
+ * person move in a bot room, the bot reply is applied synchronously
+ * before returning, so the returned state already contains it.
+ * -> { ok: true, state } | { ok: false, error }
+ */
+export function makeMove(code, token, index) {
+  const room = rooms.get(normalizeCode(code));
+  const mark = room === undefined ? null : markForToken(room, token);
+  if (mark === null) return failure('forbidden');
+
+  const applied = applyMove(room, mark, index);
+  if (!applied.ok) return applied;
+
+  maybeBotMove(room);
+  return { ok: true, state: snapshot(room) };
+}
+
+/** Fresh board for a rematch in the same room: seats, code and stored bot difficulty are untouched. */
+function resetRoomForRematch(room) {
+  room.board = createBoard();
+  room.result = null;
+  room.rematch = { X: false, O: false };
+  room.turn = 'X';
+  room.status = 'playing';
+}
+
+/**
+ * Rematch, only from a finished game. Friend rooms reset the same room
+ * (fresh board, result and agreements cleared, host X to move, same
+ * players and code) only once both seats agree. A bot room resets
+ * immediately on the person's single call, with the bot opening move
+ * applied in the same operation when the person is O.
  * -> { ok: true, state } | { ok: false, error: 'forbidden' | 'not-playing' }
  */
 export function rematch(code, token) {
@@ -199,14 +371,15 @@ export function rematch(code, token) {
   if (mark === null) return failure('forbidden');
   if (room.status !== 'finished') return failure('not-playing');
 
-  room.rematch[mark] = true;
+  if (room.botDifficulty) {
+    resetRoomForRematch(room);
+    maybeBotMove(room);
+  } else {
+    room.rematch[mark] = true;
 
-  if (room.rematch.X && room.rematch.O) {
-    room.board = createBoard();
-    room.result = null;
-    room.rematch = { X: false, O: false };
-    room.turn = 'X';
-    room.status = 'playing';
+    if (room.rematch.X && room.rematch.O) {
+      resetRoomForRematch(room);
+    }
   }
 
   return { ok: true, state: snapshot(room) };

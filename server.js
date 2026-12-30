@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { createRoom, joinRoom, makeMove, rematch, seatForToken } from './rooms.js';
+import { createBotRoom, createRoom, joinRoom, makeMove, rematch, seatForToken } from './rooms.js';
 
 const SOURCE_FILE = /^\/src\/[a-z0-9-]+\.(js|css)$/;
 const TYPES = {
@@ -14,6 +14,7 @@ const subscribers = new Map();
 
 const ERROR_STATUS = {
   'invalid-name': 400,
+  'invalid-bot': 400,
   'invalid-move': 400,
   'not-found': 404,
   forbidden: 403,
@@ -91,7 +92,9 @@ async function handleApi(req, res, url) {
   if (!body || typeof body !== 'object') body = {};
 
   if (!code && !action) {
-    const r = createRoom(body.name);
+    const r = body.opponent === 'bot'
+      ? createBotRoom(body.name, body.difficulty, body.mark)
+      : createRoom(body.name);
     if (!r.ok) return sendError(res, r), true;
     sendJson(res, 201, { ok: true, code: r.code, mark: r.mark, token: r.token, state: r.state });
     return true;
