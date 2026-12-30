@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+Lets two people play tic-tac-toe together on one shared screen in the browser, with the first person as X moving first and the second person as O, including immediate Play again rounds and a page-memory scoreboard for the current series.
+
 ## ADDED Requirements
 
 ### Requirement: Play again button after a finished same-device game
