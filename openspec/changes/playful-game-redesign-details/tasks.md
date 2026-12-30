@@ -2,7 +2,7 @@
 
 ## 1. Header structure in `index.html`
 
-- [ ] 1.1 In `index.html`, wrap the unchanged `<h1>Tic-tac-toe</h1>` in a `<header>` element and add one short static tagline paragraph inside that header, changing no other structure; keep every existing id (`lobby`, `invite`, `game`, `players`, `status`, `board`, `result`, `rematch`, `message`) and every existing aria label, and keep `<section id="game" hidden>` hidden until a game starts. Verify: on first load the header with heading and tagline and the lobby are shown while the game section stays hidden, and `pnpm test` passes the `test/client.test.js` id checks.
+- [x] 1.1 In `index.html`, wrap the unchanged `<h1>Tic-tac-toe</h1>` in a `<header>` element and add one short static tagline paragraph inside that header, changing no other structure; keep every existing id (`lobby`, `invite`, `game`, `players`, `status`, `board`, `result`, `rematch`, `message`) and every existing aria label, and keep `<section id="game" hidden>` hidden until a game starts. Verify: on first load the header with heading and tagline and the lobby are shown while the game section stays hidden, and `pnpm test` passes the `test/client.test.js` id checks.
 
 ## 2. Bright CSS-variable palette in `src/style.css`
 
