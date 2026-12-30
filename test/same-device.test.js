@@ -7,6 +7,7 @@ import {
   createLocalGame,
   applyLocalMove,
 } from '../src/board.js';
+import { sameDeviceNames, validateDisplayName } from '../src/main.js';
 
 function play(state, moves) {
   return moves.reduce((current, index) => applyLocalMove(current, index), state);
@@ -152,6 +153,41 @@ test('an invalid index leaves the state unchanged', () => {
     const next = applyLocalMove(start, index);
     assert.deepEqual(next, start, `index ${String(index)} should be rejected`);
   }
+});
+
+test('sameDeviceNames trims two custom names', () => {
+  assert.deepEqual(sameDeviceNames('  Alice  ', '  Bob '), ['Alice', 'Bob']);
+});
+
+test('sameDeviceNames defaults a blank first field alone to Player 1', () => {
+  assert.deepEqual(sameDeviceNames('', '  Bob '), ['Player 1', 'Bob']);
+  assert.deepEqual(sameDeviceNames('   ', 'Bob'), ['Player 1', 'Bob']);
+});
+
+test('sameDeviceNames defaults a blank second field alone to Player 2', () => {
+  assert.deepEqual(sameDeviceNames('  Alice  ', ''), ['Alice', 'Player 2']);
+  assert.deepEqual(sameDeviceNames('Alice', ' \t\n '), ['Alice', 'Player 2']);
+});
+
+test('sameDeviceNames defaults both blank or whitespace-only fields', () => {
+  assert.deepEqual(sameDeviceNames('', ''), ['Player 1', 'Player 2']);
+  assert.deepEqual(sameDeviceNames('   ', ' \t\n '), ['Player 1', 'Player 2']);
+});
+
+test('sameDeviceNames counts non-string input as blank', () => {
+  assert.deepEqual(sameDeviceNames(null, undefined), ['Player 1', 'Player 2']);
+  assert.deepEqual(sameDeviceNames(42, '  Bob '), ['Player 1', 'Bob']);
+  assert.deepEqual(sameDeviceNames('  Alice  ', null), ['Alice', 'Player 2']);
+  assert.deepEqual(sameDeviceNames(undefined, false), ['Player 1', 'Player 2']);
+  assert.deepEqual(sameDeviceNames({}, []), ['Player 1', 'Player 2']);
+});
+
+test('validateDisplayName still refuses blank names for online play', () => {
+  for (const bad of ['', '   ', ' \t\n ', null, undefined, 42, false, {}, []]) {
+    assert.equal(validateDisplayName(bad), null, String(bad));
+  }
+  assert.equal(validateDisplayName('  Alice  '), 'Alice');
+  assert.equal(validateDisplayName('Bob'), 'Bob');
 });
 
 test('an accepted move leaves the prior state unchanged', () => {

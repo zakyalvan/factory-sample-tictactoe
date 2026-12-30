@@ -8,6 +8,12 @@ export function validateDisplayName(name) {
   return trimmed === '' ? null : trimmed;
 }
 
+export function sameDeviceNames(first, second) {
+  const firstName = validateDisplayName(first) || 'Player 1';
+  const secondName = validateDisplayName(second) || 'Player 2';
+  return [firstName, secondName];
+}
+
 export function buildInviteLink(origin, code) {
   return `${origin}/?join=${code}`;
 }
