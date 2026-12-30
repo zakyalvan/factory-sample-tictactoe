@@ -76,6 +76,17 @@ test('3.3 cells enabled only on this player turn and empty', () => {
   assert.equal(isCellEnabled(occ, 'O', 1), true);
 });
 
+test('3.1-3.3 static bot-room presentation in render', async () => {
+  const js = await read('../src/main.js');
+  assert.match(js, /state\.bot/);
+  assert.match(js, /state\.bot\.difficulty/);
+  assert.match(js, /const isBot = Boolean\(state\.bot && state\.bot\.difficulty\);/);
+  assert.match(js, /Bot \(/);
+  assert.match(js, /`Bot \(\$\{state\.bot\.difficulty\}\) \(\$\{botMark\}\)`/);
+  assert.match(js, /Play again/);
+  assert.match(js, /el\('button', 'Play again', 'rematch-btn'\)/);
+});
+
 test('3.1-3.4 static client uses SSE, moves/rematch posts, no innerHTML', async () => {
   const [html, js, css] = await Promise.all([read('../index.html'), read('../src/main.js'), read('../src/style.css')]);
   for (const id of ['lobby', 'invite', 'game', 'players', 'status', 'board', 'result', 'rematch', 'message']) {

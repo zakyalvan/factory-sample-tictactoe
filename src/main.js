@@ -130,16 +130,25 @@ if (typeof document !== 'undefined') {
 
   function render(state) {
     if (!state) return;
+    const isBot = Boolean(state.bot && state.bot.difficulty);
+    const botMark = session && session.mark === 'X' ? 'O' : session && session.mark === 'O' ? 'X' : null;
     // Players with marks
     playersBox.replaceChildren();
     const fmt = (p, fallback) => p ? `${p.name} (${p.mark})` : fallback;
     playersBox.append(
-      el('span', fmt(state.host, 'Host (X)'), 'player'),
-      el('span', state.guest ? fmt(state.guest, 'Guest (O)') : 'Waiting for guest (O)', 'player'),
+      el('span', isBot && botMark && state.host && state.host.mark === botMark
+        ? `Bot (${state.bot.difficulty}) (${botMark})`
+        : fmt(state.host, 'Host (X)'), 'player'),
+      el('span', isBot && botMark && state.guest && state.guest.mark === botMark
+        ? `Bot (${state.bot.difficulty}) (${botMark})`
+        : state.guest ? fmt(state.guest, 'Guest (O)') : 'Waiting for guest (O)', 'player'),
     );
     // Status / turn / waiting
     statusBox.replaceChildren();
-    if (state.status === 'waiting') {
+    if (isBot) {
+      inviteBox.replaceChildren();
+      if (state.status === 'playing') statusBox.append(el('p', turnLabel(state)));
+    } else if (state.status === 'waiting') {
       statusBox.append(el('p', 'Waiting for another player…'));
       showWaiting(state);
     } else {
@@ -168,22 +177,35 @@ if (typeof document !== 'undefined') {
     rematchBox.replaceChildren();
     if (state.status === 'finished') {
       resultBox.append(el('p', resultLabel(state), 'result-text'));
-      const rem = state.rematch || { X: false, O: false };
-      const hostName = playerNameFor(state, 'X');
-      const guestName = playerNameFor(state, 'O');
-      rematchBox.append(el('p',
-        `Rematch: ${hostName} (X) ${rem.X ? 'agreed' : 'not yet agreed'} · ${guestName} (O) ${rem.O ? 'agreed' : 'not yet agreed'}`));
-      const btn = el('button', 'Agree to rematch', 'rematch-btn');
-      btn.type = 'button';
-      btn.disabled = Boolean(myMark && rem[myMark]);
-      btn.addEventListener('click', async () => {
-        if (!session) return;
-        const { json } = await postJson(`/api/games/${encodeURIComponent(session.code)}/rematch`,
-          { token: session.token });
-        if (json && json.ok && json.state) render(json.state);
-        else if (json && json.error) showMessage(errorMessageFor(json.error));
-      });
-      rematchBox.append(btn);
+      if (isBot) {
+        const botBtn = el('button', 'Play again', 'rematch-btn');
+        botBtn.type = 'button';
+        botBtn.addEventListener('click', async () => {
+          if (!session) return;
+          const { json } = await postJson(`/api/games/${encodeURIComponent(session.code)}/rematch`,
+            { token: session.token });
+          if (json && json.ok && json.state) render(json.state);
+          else if (json && json.error) showMessage(errorMessageFor(json.error));
+        });
+        rematchBox.append(botBtn);
+      } else {
+        const rem = state.rematch || { X: false, O: false };
+        const hostName = playerNameFor(state, 'X');
+        const guestName = playerNameFor(state, 'O');
+        rematchBox.append(el('p',
+          `Rematch: ${hostName} (X) ${rem.X ? 'agreed' : 'not yet agreed'} · ${guestName} (O) ${rem.O ? 'agreed' : 'not yet agreed'}`));
+        const btn = el('button', 'Agree to rematch', 'rematch-btn');
+        btn.type = 'button';
+        btn.disabled = Boolean(myMark && rem[myMark]);
+        btn.addEventListener('click', async () => {
+          if (!session) return;
+          const { json } = await postJson(`/api/games/${encodeURIComponent(session.code)}/rematch`,
+            { token: session.token });
+          if (json && json.ok && json.state) render(json.state);
+          else if (json && json.error) showMessage(errorMessageFor(json.error));
+        });
+        rematchBox.append(btn);
+      }
     }
   }
 
