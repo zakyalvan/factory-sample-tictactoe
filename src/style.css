@@ -171,6 +171,13 @@ button:disabled {
   font-weight: 700;
 }
 
+.play-again-btn {
+  border: 2px solid var(--rematch);
+  background: var(--rematch);
+  color: var(--rematch-text);
+  font-weight: 700;
+}
+
 input:focus-visible,
 button:focus-visible,
 .cell:focus-visible {
@@ -247,6 +254,30 @@ button:focus-visible,
   gap: 1rem;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+#scoreboard {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  background: var(--tile);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.scoreboard-entry {
+  padding: 0.375rem 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
 }
 
 #status {
