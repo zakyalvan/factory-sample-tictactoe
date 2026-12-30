@@ -19,8 +19,8 @@
 
 ## 4. Regression and scope check
 
-- [ ] 4.1 Run the full suite with `pnpm test` (Node's built-in runner, `node --test`) and confirm all tests in `test/rooms.test.js` and `test/api.test.js`, including unchanged friend create/join/move/rematch coverage, pass.
-- [ ] 4.2 Confirm the scope by inspecting the changed files: only `rooms.js`, `server.js`, `test/rooms.test.js` and `test/api.test.js` change; `index.html`, `src/main.js`, `src/style.css` and `src/board.js` are untouched (no bot UI or browser-local play), no packages are added, bot rooms exist only in the in-memory `rooms` map (no persistence or accounts), and `rooms.js` remains unserved by the static server.
+- [x] 4.1 Run the full suite with `pnpm test` (Node's built-in runner, `node --test`) and confirm all tests in `test/rooms.test.js` and `test/api.test.js`, including unchanged friend create/join/move/rematch coverage, pass.
+- [x] 4.2 Confirm the scope by inspecting the changed files: only `rooms.js`, `server.js`, `test/rooms.test.js` and `test/api.test.js` change; `index.html`, `src/main.js`, `src/style.css` and `src/board.js` are untouched (no bot UI or browser-local play), no packages are added, bot rooms exist only in the in-memory `rooms` map (no persistence or accounts), and `rooms.js` remains unserved by the static server.
 
 ## Workflow follow-up
 
