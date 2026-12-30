@@ -23,8 +23,8 @@
 
 ## 4. Regression and scope check
 
-- [ ] 4.1 Run the full suite with `pnpm test` (`node --test`) and confirm the new `test/same-device-scoreboard.test.js` plus all existing suites (`client`, `palette`, `cards-buttons`, `header`, `board`, `board-tiles`, `rooms`, `api`, `server`, `integration`) pass, proving existing online both-agree rematch and bot behaviour are unchanged and no scoreboard appears in online or bot games.
-- [ ] 4.2 Confirm the scope by inspecting the changed files: only `index.html`, `src/main.js`, `src/style.css`, `README.md`, the new `same-device-games` spec delta and the new scoreboard test change; `server.js`, `rooms.js`, the API and SSE sync are untouched, no packages are added, no localStorage/cookie/server-state/account persistence exists, no match-winning threshold or best-of rule ends the series, and the first person does not alternate.
+- [x] 4.1 Run the full suite with `pnpm test` (`node --test`) and confirm the new `test/same-device-scoreboard.test.js` plus all existing suites (`client`, `palette`, `cards-buttons`, `header`, `board`, `board-tiles`, `rooms`, `api`, `server`, `integration`) pass, proving existing online both-agree rematch and bot behaviour are unchanged and no scoreboard appears in online or bot games.
+- [x] 4.2 Confirm the scope by inspecting the changed files: only `index.html`, `src/main.js`, `src/style.css`, `README.md`, the new `same-device-games` spec delta and the new scoreboard test change; `server.js`, `rooms.js`, the API and SSE sync are untouched, no packages are added, no localStorage/cookie/server-state/account persistence exists, no match-winning threshold or best-of rule ends the series, and the first person does not alternate.
 
 ## Workflow follow-up
 
