@@ -39,6 +39,7 @@ test('2.1 create returns code/mark/token/snapshot', async () => {
   assert.equal(r.json.mark, 'X');
   assert.ok(r.json.token.length > 0);
   assert.equal(r.json.state.status, 'waiting');
+  assert.equal(r.json.state.bot, null);
   assert.deepEqual(r.json.state.host, { name: 'Alice', mark: 'X' });
   assert.equal(r.json.state.guest, null);
 });
@@ -156,4 +157,127 @@ test('2.3 rooms.js not served, unknown paths 404', async () => {
   for (const p of ['/rooms.js', '/server.js', '/api/unknown', '/api/games/NOPE']) {
     assert.equal((await fetch(base + p)).status, 404, p);
   }
+});
+
+test('3.2 bot creation as X returns 201 playing with difficulty', async () => {
+  const r = await post('/api/games', { name: 'Alice', opponent: 'bot', difficulty: 'easy', mark: 'X' });
+  assert.equal(r.status, 201);
+  assert.match(r.json.code, /^[A-Z0-9]{6}$/);
+  assert.equal(r.json.mark, 'X');
+  assert.ok(r.json.token?.length > 0);
+  assert.deepEqual(r.json.state.bot, { difficulty: 'easy' });
+  assert.equal(r.json.state.status, 'playing');
+  assert.deepEqual(r.json.state.host, { name: 'Alice', mark: 'X' });
+  assert.deepEqual(r.json.state.guest, { name: 'Bot', mark: 'O' });
+  assert.deepEqual(r.json.state.board, Array(9).fill(null));
+  assert.equal(r.json.state.turn, 'X');
+  // bot token is never exposed anywhere in the result or snapshot
+  assert.ok(!JSON.stringify(r.json.state).includes(r.json.token));
+  assert.equal(r.json.state.token, undefined);
+});
+
+test('3.2 bot creation as O returns 201 with one-X opening state', async () => {
+  const r = await post('/api/games', { name: 'Bob', opponent: 'bot', difficulty: 'hard', mark: 'O' });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.mark, 'O');
+  assert.ok(r.json.token?.length > 0);
+  assert.deepEqual(r.json.state.bot, { difficulty: 'hard' });
+  assert.equal(r.json.state.status, 'playing');
+  assert.deepEqual(r.json.state.host, { name: 'Bot', mark: 'X' });
+  assert.deepEqual(r.json.state.guest, { name: 'Bob', mark: 'O' });
+  assert.equal(r.json.state.board.filter((c) => c === 'X').length, 1);
+  assert.equal(r.json.state.board.filter((c) => c === 'O').length, 0);
+  assert.equal(r.json.state.turn, 'O');
+});
+
+test('3.2 bot creation invalid difficulty/mark -> 400 invalid-bot, invalid name -> 400', async () => {
+  for (const body of [
+    { name: 'Alice', opponent: 'bot', difficulty: 'medium', mark: 'X' },
+    { name: 'Alice', opponent: 'bot', difficulty: 'easy', mark: 'Z' },
+    { name: 'Alice', opponent: 'bot', mark: 'X' },
+    { name: 'Alice', opponent: 'bot', difficulty: 'hard' },
+    { name: 'Alice', opponent: 'bot' },
+  ]) {
+    const r = await post('/api/games', body);
+    assert.equal(r.status, 400, JSON.stringify(body));
+    assert.equal(r.json.error, 'invalid-bot', JSON.stringify(body));
+  }
+  for (const body of [
+    { name: '', opponent: 'bot', difficulty: 'easy', mark: 'X' },
+    { name: '  ', opponent: 'bot', difficulty: 'hard', mark: 'O' },
+    { opponent: 'bot', difficulty: 'easy', mark: 'X' },
+  ]) {
+    const r = await post('/api/games', body);
+    assert.equal(r.status, 400, JSON.stringify(body));
+  }
+});
+
+test('3.2 name-only body keeps friend waiting flow with bot null', async () => {
+  const r = await post('/api/games', { name: 'Carol' });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.mark, 'X');
+  assert.equal(r.json.state.status, 'waiting');
+  assert.equal(r.json.state.bot, null);
+  assert.equal(r.json.state.guest, null);
+  // any other/absent opponent value keeps the friend flow too
+  const other = await post('/api/games', { name: 'Dave', opponent: 'friend' });
+  assert.equal(other.status, 201);
+  assert.equal(other.json.state.status, 'waiting');
+  assert.equal(other.json.state.bot, null);
+});
+
+test('3.2 person move returns state with bot reply; SSE delivers exactly one broadcast containing it', async () => {
+  const created = await post('/api/games', { name: 'Alice', opponent: 'bot', difficulty: 'hard', mark: 'X' });
+  assert.equal(created.status, 201);
+  const { code, token } = created.json;
+  const ctrl = new AbortController();
+  const res = await fetch(`${base}/api/games/${code}/events?token=${token}`, { signal: ctrl.signal });
+  assert.equal(res.status, 200);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  async function nextSnap(timeoutMs = 3000) {
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+      const i = buf.indexOf('\n\n');
+      if (i >= 0) { const chunk = buf.slice(0, i); buf = buf.slice(i + 2); const line = chunk.split('\n').find((l) => l.startsWith('data:')); if (line) return JSON.parse(line.slice(5).trim()); continue; }
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+    }
+    throw new Error('timeout waiting SSE, buf=' + buf);
+  }
+  async function probeNoBroadcast(ms = 250) {
+    // Read whatever arrives within ms; returns a snapshot if one does, else null.
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      const i = buf.indexOf('\n\n');
+      if (i >= 0) { const chunk = buf.slice(0, i); buf = buf.slice(i + 2); const line = chunk.split('\n').find((l) => l.startsWith('data:')); if (line) return JSON.parse(line.slice(5).trim()); continue; }
+      const remaining = end - Date.now();
+      if (remaining <= 0) break;
+      const result = await Promise.race([
+        reader.read(),
+        new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), remaining)),
+      ]);
+      if (result.timeout || result.done) break;
+      buf += dec.decode(result.value, { stream: true });
+    }
+    return null;
+  }
+  const first = await nextSnap();
+  assert.equal(first.status, 'playing');
+  assert.deepEqual(first.bot, { difficulty: 'hard' });
+
+  const move = await post(`/api/games/${code}/moves`, { token, index: 0 });
+  assert.equal(move.status, 200);
+  assert.equal(move.json.state.board[0], 'X');
+  assert.equal(move.json.state.board.filter((c) => c === 'O').length, 1, 'bot reply already in move response');
+  assert.equal(move.json.state.turn, 'X');
+
+  const broadcastSnap = await nextSnap();
+  assert.deepEqual(broadcastSnap.board, move.json.state.board, 'single SSE broadcast already contains bot reply');
+  assert.equal(broadcastSnap.board.filter((c) => c === 'O').length, 1);
+  const extra = await probeNoBroadcast();
+  assert.equal(extra, null, 'no second broadcast for the bot move alone');
+  ctrl.abort();
 });
