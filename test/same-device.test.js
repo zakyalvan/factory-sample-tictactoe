@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
   createBoard,
@@ -204,4 +205,125 @@ test('an accepted move leaves the prior state unchanged', () => {
   assert.equal(start.status, 'playing');
   assert.equal(start.result, null);
   assert.equal(next.board[4], 'X');
+});
+
+// --- Group 3: same-device lobby panel, renderLocal and README ---
+
+const read = (p) => readFile(new URL(p, import.meta.url), 'utf8');
+
+function between(js, start, end) {
+  const i = js.indexOf(start);
+  assert.notEqual(i, -1, `missing ${start}`);
+  const j = js.indexOf(end, i);
+  assert.notEqual(j, -1, `missing end marker ${end}`);
+  return js.slice(i, j);
+}
+
+test('3.1 third lobby panel is a form.panel with two name inputs and Start game', async () => {
+  const js = await read('../src/main.js');
+  const panel = between(js, 'const localForm', 'const botForm');
+  assert.match(panel, /el\('form', null, 'panel'\)/);
+  assert.match(panel, /el\('h2', 'Play on the same device'\)/);
+  const inputs = [...panel.matchAll(/el\('input', null, 'name-input'\)/g)];
+  assert.equal(inputs.length, 2, 'two name-input fields');
+  const placeholders = [...panel.matchAll(/placeholder = '([^']+)'/g)].map((m) => m[1]);
+  assert.equal(placeholders.length, 2);
+  assert.notEqual(placeholders[0], placeholders[1], 'distinct placeholders');
+  const labels = [...panel.matchAll(/aria-label',\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.equal(labels.length, 2);
+  assert.notEqual(labels[0], labels[1], 'distinct aria-labels');
+  assert.match(labels[0], /first/i);
+  assert.match(labels[1], /second/i);
+  assert.match(panel, /el\('button', 'Start game', 'primary'\)/);
+  assert.match(panel, /type = 'submit'/);
+  assert.doesNotMatch(js, /innerHTML/);
+  assert.match(js, /createElement/);
+  assert.match(js, /textContent/);
+});
+
+test('3.1 local panel appended after create and join forms', async () => {
+  const js = await read('../src/main.js');
+  const append = js.slice(js.indexOf('lobby.append('));
+  const call = append.slice(0, append.indexOf(')'));
+  assert.match(call, /createForm/);
+  assert.match(call, /joinForm/);
+  assert.match(call, /localForm/);
+  assert.ok(call.indexOf('createForm') < call.indexOf('joinForm'));
+  assert.ok(call.indexOf('joinForm') < call.indexOf('localForm'));
+  // Online bot panel still present.
+  assert.match(js, /Play the bot/);
+});
+
+test('3.1 same-device submit is synchronous through sameDeviceNames', async () => {
+  const js = await read('../src/main.js');
+  const panel = between(js, 'const localForm', 'const botForm');
+  assert.match(panel, /addEventListener\('submit',\s*\(ev\) => \{ ev\.preventDefault\(\);/);
+  assert.doesNotMatch(panel, /async/);
+  assert.doesNotMatch(panel, /fetch\(|postJson/);
+  assert.match(panel, /sameDeviceNames\(/);
+  assert.match(panel, /localGame = createLocalGame\(/);
+  assert.match(panel, /lobby\.hidden = true/);
+  assert.match(panel, /gameBox\.hidden = false/);
+  assert.match(panel, /inviteBox\.replaceChildren\(\)/);
+  assert.match(panel, /rematchBox\.replaceChildren\(\)/);
+  assert.match(panel, /messageBox\.replaceChildren\(\)/);
+  assert.match(panel, /renderLocal\(\)/);
+  // No session creation, stream, post or storage on the local start path.
+  assert.doesNotMatch(panel, /enterGame|startStream|postJson|EventSource|session\s*=|localStorage|sessionStorage/);
+});
+
+test('3.2 local state is in-memory beside session, enterGame clears it', async () => {
+  const js = await read('../src/main.js');
+  assert.match(js, /let localGame = null;/);
+  const enter = between(js, 'function enterGame', 'async function handleCreate');
+  assert.match(enter, /localGame = null/);
+  // Online entry points unchanged.
+  assert.match(enter, /session = \{/);
+  assert.match(enter, /startStream\(/);
+});
+
+test('3.2 renderLocal reuses players/status/cells/result with no rematch', async () => {
+  const js = await read('../src/main.js');
+  const fn = between(js, 'function renderLocal', 'function startStream');
+  assert.match(fn, /'player'/);
+  assert.match(fn, /turnLabel\(localGame\)/);
+  assert.match(fn, /el\('button', mark \?\? '', `cell/);
+  assert.match(fn, /cell-x/);
+  assert.match(fn, /cell-o/);
+  assert.match(fn, /`Cell \$\{index \+ 1\}, \$\{mark \?\? 'empty'\}`/);
+  assert.match(fn, /disabled = !isCellEnabled\(localGame, localGame\.turn, index\)/);
+  assert.match(fn, /localGame = applyLocalMove\(localGame, index\); renderLocal\(\);/);
+  assert.doesNotMatch(fn, /async/);
+  assert.match(fn, /resultLabel\(localGame\)/);
+  assert.match(fn, /'result-text'/);
+  assert.match(fn, /status === 'finished'/);
+  assert.match(fn, /rematchBox\.replaceChildren\(\)/);
+  assert.doesNotMatch(fn, /Play again|rematch-btn|postJson|EventSource|enterGame|startStream/);
+  // Imports wire the pure helpers into the browser path.
+  assert.match(js, /import \{ createBoard, createLocalGame, applyLocalMove \}/);
+});
+
+test('3.3 no new ids in index.html and no style changes needed', async () => {
+  const [html, css] = await Promise.all([read('../index.html'), read('../src/style.css')]);
+  const ids = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...ids].sort(), ['board', 'game', 'invite', 'lobby', 'message', 'players', 'rematch', 'result', 'status']);
+  for (const sel of ['.panel', '.player', '.cell', '.cell-x', '.cell-o', '.result-text', '.primary', '.name-input', ':focus-visible']) {
+    assert.ok(css.includes(sel), `style.css keeps ${sel}`);
+  }
+});
+
+test('3.4 README briefly mentions same-device play, keeps create/join', async () => {
+  const readme = await read('../README.md');
+  assert.match(readme, /same device/i);
+  assert.match(readme, /one screen/i);
+  assert.match(readme, /Player 1/);
+  assert.match(readme, /Player 2/);
+  assert.match(readme, /no server/i);
+  assert.match(readme, /no sign-in|no invite/i);
+  assert.match(readme, /pnpm start/);
+  assert.match(readme, /pnpm test/);
+  assert.match(readme, /create/i);
+  assert.match(readme, /join/i);
+  assert.match(readme, /link|code/i);
+  assert.doesNotMatch(readme, /shows an empty board/);
 });

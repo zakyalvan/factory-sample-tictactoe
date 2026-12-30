@@ -118,15 +118,17 @@ function darkRootVars(css) {
 test('4.1 render() adds cell-x for X and cell-o for O alongside cell, neither for empty', async () => {
   const js = await read('../src/main.js');
 
-  // The single cell-rendering site still creates a button whose text is the
+  // The online cell-rendering site still creates a button whose text is the
   // mark (rendered as textContent by el()), now with the mark class added.
+  // Same-device play (add-same-device-game 3.2) adds a second, local site in
+  // renderLocal() that mirrors this mapping; the online site is unchanged.
   assert.match(js, /el\('button',\s*mark \?\? '',/,
     'cell is still created as a button with the mark as its text');
   assert.match(js, /mark === 'X'[^;\n]*cell-x/, 'X cells get the cell-x class');
   assert.match(js, /mark === 'O'[^;\n]*cell-o/, 'O cells get the cell-o class');
   assert.match(js, /'cell'|`cell|\bcell\b[^;\n]*cell-x/, 'cells keep the cell class');
-  assert.equal((js.match(/el\('button',\s*mark/g) ?? []).length, 1,
-    'there is exactly one cell-rendering site');
+  assert.equal((js.match(/el\('button',\s*mark/g) ?? []).length, 2,
+    'one online cell-rendering site plus one same-device renderLocal site');
 
   // The exact mapping at the site: X -> cell-x, O -> cell-o, and anything
   // else (empty cells) to no modifier — so empty cells keep only 'cell'.

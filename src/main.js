@@ -1,4 +1,4 @@
-import { createBoard } from './board.js';
+import { createBoard, createLocalGame, applyLocalMove } from './board.js';
 
 // --- Pure helpers (tested without a browser, exported at the bottom) ---
 
@@ -98,6 +98,7 @@ if (typeof document !== 'undefined') {
 
   let session = null; // { code, mark, token } — token kept in memory only
   let source = null;
+  let localGame = null; // same-device state, in memory only
 
   function showMessage(text) {
     messageBox.replaceChildren();
@@ -215,6 +216,37 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  function renderLocal() {
+    if (!localGame) return;
+    // Players with marks
+    playersBox.replaceChildren();
+    const fmt = (p, fallback) => p ? `${p.name} (${p.mark})` : fallback;
+    playersBox.append(
+      el('span', fmt(localGame.host, 'Host (X)'), 'player'),
+      el('span', localGame.guest ? fmt(localGame.guest, 'Guest (O)') : 'Guest (O)', 'player'),
+    );
+    // Status / turn
+    statusBox.replaceChildren();
+    inviteBox.replaceChildren();
+    if (localGame.status === 'playing') statusBox.append(el('p', turnLabel(localGame)));
+    // Board: real buttons, enabled only into empty cells while playing
+    boardBox.replaceChildren();
+    (localGame.board || createBoard()).forEach((mark, index) => {
+      const cell = el('button', mark ?? '', `cell${mark === 'X' ? ' cell-x' : mark === 'O' ? ' cell-o' : ''}`);
+      cell.type = 'button';
+      cell.disabled = !isCellEnabled(localGame, localGame.turn, index);
+      cell.setAttribute('aria-label', `Cell ${index + 1}, ${mark ?? 'empty'}`);
+      cell.addEventListener('click', () => { localGame = applyLocalMove(localGame, index); renderLocal(); });
+      boardBox.append(cell);
+    });
+    // Result only: no rematch or scoreboard for same-device play
+    resultBox.replaceChildren();
+    rematchBox.replaceChildren();
+    if (localGame.status === 'finished') {
+      resultBox.append(el('p', resultLabel(localGame), 'result-text'));
+    }
+  }
+
   function startStream(code, token) {
     if (source) { try { source.close(); } catch {} }
     const url = `/api/games/${encodeURIComponent(code)}/events?token=${encodeURIComponent(token)}`;
@@ -225,6 +257,7 @@ if (typeof document !== 'undefined') {
   }
 
   function enterGame(result) {
+    localGame = null;
     session = { code: result.code || result.state.code, mark: result.mark, token: result.token };
     lobby.hidden = true;
     gameBox.hidden = false;
@@ -290,6 +323,28 @@ if (typeof document !== 'undefined') {
   joinForm.append(joinCode, joinName, joinBtn);
   joinForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleJoin(joinCode, joinName); });
 
+  const localForm = el('form', null, 'panel');
+  localForm.append(el('h2', 'Play on the same device'));
+  const localFirstName = el('input', null, 'name-input');
+  localFirstName.type = 'text'; localFirstName.placeholder = 'First player name'; localFirstName.autocomplete = 'nickname';
+  localFirstName.setAttribute('aria-label', 'First player name');
+  const localSecondName = el('input', null, 'name-input');
+  localSecondName.type = 'text'; localSecondName.placeholder = 'Second player name'; localSecondName.autocomplete = 'nickname';
+  localSecondName.setAttribute('aria-label', 'Second player name');
+  const localBtn = el('button', 'Start game', 'primary');
+  localBtn.type = 'submit';
+  localForm.append(localFirstName, localSecondName, localBtn);
+  localForm.addEventListener('submit', (ev) => { ev.preventDefault();
+    const [first, second] = sameDeviceNames(localFirstName.value, localSecondName.value);
+    localGame = createLocalGame(first, second);
+    lobby.hidden = true;
+    gameBox.hidden = false;
+    inviteBox.replaceChildren();
+    rematchBox.replaceChildren();
+    messageBox.replaceChildren();
+    renderLocal();
+  });
+
   const botForm = el('form', null, 'panel');
   botForm.append(el('h2', 'Play the bot'));
   const botName = el('input', null, 'name-input');
@@ -319,7 +374,7 @@ if (typeof document !== 'undefined') {
   botForm.append(difficultyFieldset, markFieldset, botBtn);
   botForm.addEventListener('submit', (ev) => { ev.preventDefault(); handleBot(botName, botForm); });
 
-  lobby.append(createForm, joinForm, botForm);
+  lobby.append(createForm, joinForm, localForm, botForm);
 
   // Prefill from ?join=CODE
   const prefilled = readJoinCode(window.location.search);
