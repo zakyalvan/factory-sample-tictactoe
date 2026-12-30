@@ -149,7 +149,7 @@ if (typeof document !== 'undefined') {
     boardBox.replaceChildren();
     const myMark = session ? session.mark : null;
     (state.board || createBoard()).forEach((mark, index) => {
-      const cell = el('button', mark ?? '', 'cell');
+      const cell = el('button', mark ?? '', `cell${mark === 'X' ? ' cell-x' : mark === 'O' ? ' cell-o' : ''}`);
       cell.type = 'button';
       cell.disabled = !isCellEnabled(state, myMark, index);
       cell.setAttribute('aria-label', `Cell ${index + 1}, ${mark ?? 'empty'}`);

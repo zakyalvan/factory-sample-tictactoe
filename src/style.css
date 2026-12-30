@@ -238,18 +238,40 @@ button:focus-visible,
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
-  width: min(90vw, 20rem);
+  width: min(100%, 20rem);
 }
 
 .cell {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border: 2px solid currentColor;
+  border: 2px solid var(--border);
   border-radius: 0.5rem;
   font-size: 3rem;
-  background: transparent;
-  color: inherit;
+  font-weight: 700;
+  background: var(--tile);
+  color: var(--text);
+}
+
+.cell-x {
+  color: var(--x);
+}
+
+.cell-o {
+  color: var(--o);
+}
+
+.cell:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.cell-x:disabled {
+  color: var(--x);
+}
+
+.cell-o:disabled {
+  color: var(--o);
 }
 
 .error {
